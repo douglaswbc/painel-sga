@@ -159,6 +159,31 @@ test('Stage 5: WhatsApp activity/analytics/health, schedules (BRT + lote), templ
     assert.equal(analyticsJson.analytics[0].volume, 1);
     assert.equal(analyticsJson.analytics[0].cost > 0, true);
 
+    const filteredOutAnalyticsRes = await fetch(
+      `${baseUrl}/api/whatsapp/analytics?start=${encodeURIComponent(start)}&end=${encodeURIComponent(end)}&category=MARKETING`,
+      { headers: { Authorization: `Bearer ${token}` } },
+    );
+    assert.equal(filteredOutAnalyticsRes.status, 200);
+    const filteredOutAnalyticsJson = await filteredOutAnalyticsRes.json();
+    assert.equal(filteredOutAnalyticsJson.analytics.length, 0);
+
+    const filteredInAnalyticsRes = await fetch(
+      `${baseUrl}/api/whatsapp/analytics?start=${encodeURIComponent(start)}&end=${encodeURIComponent(end)}&category=UTILITY&type=manual&search=Carlos`,
+      { headers: { Authorization: `Bearer ${token}` } },
+    );
+    assert.equal(filteredInAnalyticsRes.status, 200);
+    const filteredInAnalyticsJson = await filteredInAnalyticsRes.json();
+    assert.equal(filteredInAnalyticsJson.analytics.length, 1);
+    assert.equal(filteredInAnalyticsJson.analytics[0].volume, 1);
+
+    const failedActivityRes = await fetch(
+      `${baseUrl}/api/whatsapp/activity?start=${encodeURIComponent(start)}&end=${encodeURIComponent(end)}&status=failed`,
+      { headers: { Authorization: `Bearer ${token}` } },
+    );
+    assert.equal(failedActivityRes.status, 200);
+    const failedActivityJson = await failedActivityRes.json();
+    assert.equal(failedActivityJson.total, 0);
+
     // 2. Schedule validation: past date rejected, future batch expands {{1}} to first name
     const pastRes = await fetch(`${baseUrl}/api/whatsapp/schedules`, {
       method: 'POST',

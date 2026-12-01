@@ -4,7 +4,9 @@ import { getDb } from '../db/database.js';
 import { decryptSecret } from '../utils/crypto.js';
 import { metaWebhookUrl } from './whatsapp-provider.js';
 import {
+  activeMetaAlerts,
   classifyMetaError,
+  publicMetaAlert,
   recordAndNotifyMetaAlert,
   resolveMetaAlerts,
 } from './meta-alerts.js';
@@ -14,9 +16,15 @@ import {
   deleteMessageTemplate,
   describeMetaError,
   editMessageTemplate,
+  getBusinessExtendedCredits,
   getPhoneNumberDetails,
+  getWabaPricingAnalytics,
   metaErrorDetail,
 } from './meta-graph.js';
+import {
+  parseExtendedCredits,
+  parseWabaPricingAnalytics,
+} from './whatsapp-analytics.js';
 import { sendMetaTemplateMessage } from './meta-messages.js';
 import {
   PublicError,
@@ -316,20 +324,31 @@ export async function getWhatsappHealth(ownerId: string) {
   }
 }
 
-export function getWhatsappActivity(
-  ownerId: string,
-  options: { start?: string; end?: string; page?: number; pageSize?: number; search?: string },
-) {
-  assertActiveLandlord(ownerId);
-  const page = Math.max(1, Math.min(1000, Number.parseInt(String(options.page || '1'), 10) || 1));
-  const requestedSize = Number.parseInt(String(options.pageSize || ''), 10);
-  const pageSize = options.pageSize == null ? 100 : Math.max(1, Math.min(50, requestedSize || 25));
-  const offset = (page - 1) * pageSize;
+const KNOWN_TEMPLATE_CATEGORIES = ['MARKETING', 'UTILITY', 'AUTHENTICATION'] as const;
+const KNOWN_ACTIVITY_TYPES = ['charge', 'scheduled', 'payment', 'manual'] as const;
+const KNOWN_ACTIVITY_STATUSES = ['sent', 'failed', 'sending'] as const;
 
+type WhatsappOperationsFilterOptions = {
+  start?: string;
+  end?: string;
+  search?: string;
+  category?: string;
+  type?: string;
+  status?: string;
+};
+
+/**
+ * Monta a cláusula WHERE e os parâmetros compartilhados entre logs e cálculo de custos.
+ */
+function buildWhatsappOperationsWhere(
+  ownerId: string,
+  options: WhatsappOperationsFilterOptions,
+  requireDateRange: boolean,
+) {
   const where: string[] = ['id_usuario = ?'];
   const params: Array<string | number> = [ownerId];
 
-  if (options.start || options.end) {
+  if (requireDateRange || options.start || options.end) {
     const startDate = new Date(String(options.start ?? ''));
     const endDate = new Date(String(options.end ?? ''));
     const rangeDays = (endDate.getTime() - startDate.getTime()) / 86400000;
@@ -346,14 +365,51 @@ export function getWhatsappActivity(
     params.push(startDate.toISOString(), endDate.toISOString());
   }
 
-  const search = typeof options.search === 'string' ? options.search.trim().slice(0, 100) : '';
-  if (search.length >= 3) {
-    where.push('lower(coalesce(recipient_name, \'\')) LIKE ?');
-    params.push(`%${search.toLowerCase()}%`);
+  const rawCategory = typeof options.category === 'string' ? options.category.trim().toUpperCase() : '';
+  if (rawCategory === 'UNKNOWN') {
+    where.push("(category IS NULL OR upper(category) NOT IN ('MARKETING', 'UTILITY', 'AUTHENTICATION'))");
+  } else if (KNOWN_TEMPLATE_CATEGORIES.includes(rawCategory as (typeof KNOWN_TEMPLATE_CATEGORIES)[number])) {
+    where.push("upper(coalesce(category, '')) = ?");
+    params.push(rawCategory);
   }
 
+  const rawType = typeof options.type === 'string' ? options.type.trim().toLowerCase() : '';
+  if (KNOWN_ACTIVITY_TYPES.includes(rawType as (typeof KNOWN_ACTIVITY_TYPES)[number])) {
+    where.push('type = ?');
+    params.push(rawType);
+  }
+
+  const rawStatus = typeof options.status === 'string' ? options.status.trim().toLowerCase() : '';
+  if (KNOWN_ACTIVITY_STATUSES.includes(rawStatus as (typeof KNOWN_ACTIVITY_STATUSES)[number])) {
+    where.push('status = ?');
+    params.push(rawStatus);
+  }
+
+  const search = typeof options.search === 'string' ? options.search.trim().slice(0, 100) : '';
+  if (search.length >= 2) {
+    const pattern = `%${search.toLowerCase()}%`;
+    where.push(
+      "(lower(coalesce(recipient_name, '')) LIKE ? OR lower(coalesce(recipient_phone, '')) LIKE ? OR lower(coalesce(template_name, '')) LIKE ?)",
+    );
+    params.push(pattern, pattern, pattern);
+  }
+
+  return { whereSql: where.join(' AND '), params };
+}
+
+export function getWhatsappActivity(
+  ownerId: string,
+  options: WhatsappOperationsFilterOptions & { page?: number; pageSize?: number },
+) {
+  assertActiveLandlord(ownerId);
+  const page = Math.max(1, Math.min(1000, Number.parseInt(String(options.page || '1'), 10) || 1));
+  const requestedSize = Number.parseInt(String(options.pageSize || ''), 10);
+  const pageSize = options.pageSize == null ? 100 : Math.max(1, Math.min(50, requestedSize || 25));
+  const offset = (page - 1) * pageSize;
+
+  const { whereSql, params } = buildWhatsappOperationsWhere(ownerId, options, false);
+
   const db = getDb();
-  const whereSql = where.join(' AND ');
   const countRow = db
     .prepare(`SELECT COUNT(*) AS total FROM zernio_whatsapp_activity_log WHERE ${whereSql}`)
     .get(...params) as { total: number };
@@ -401,29 +457,25 @@ export function getWhatsappActivity(
   };
 }
 
-export function getWhatsappAnalytics(ownerId: string, options: { start?: string; end?: string }) {
+export function getWhatsappAnalytics(
+  ownerId: string,
+  options: Omit<WhatsappOperationsFilterOptions, 'status'>,
+) {
   assertActiveLandlord(ownerId);
-  const startDate = new Date(String(options.start ?? ''));
-  const endDate = new Date(String(options.end ?? ''));
-  const rangeDays = (endDate.getTime() - startDate.getTime()) / 86400000;
-  if (
-    !Number.isFinite(startDate.getTime()) ||
-    !Number.isFinite(endDate.getTime()) ||
-    !Number.isFinite(rangeDays) ||
-    rangeDays < 0 ||
-    rangeDays > 366
-  ) {
-    throw new PublicError('Selecione um período válido de até 12 meses.', 400);
-  }
+  const { whereSql, params } = buildWhatsappOperationsWhere(
+    ownerId,
+    { ...options, status: 'sent' },
+    true,
+  );
 
   const db = getDb();
   const rows = db
     .prepare(
       `SELECT category, recipient_phone
        FROM zernio_whatsapp_activity_log
-       WHERE id_usuario = ? AND status = 'sent' AND occurred_at >= ? AND occurred_at <= ?`,
+       WHERE ${whereSql}`,
     )
-    .all(ownerId, startDate.toISOString(), endDate.toISOString()) as Array<{
+    .all(...params) as Array<{
     category: string | null;
     recipient_phone: string | null;
   }>;
@@ -456,6 +508,142 @@ export function getWhatsappAnalytics(ownerId: string, options: { start?: string;
     source: 'local_delivery_logs',
     message:
       'Estimativa baseada nos envios aceitos registrados no SGA, categorias dos templates e tarifas Meta do Brasil vigentes desde 01/10/2026. A fatura do parceiro pode variar.',
+  };
+}
+
+const META_BILLING_HUB_URL = 'https://business.facebook.com/billing_hub/accounts';
+
+function findActivePaymentAlert(ownerId: string): Record<string, unknown> | null {
+  const alert = activeMetaAlerts(ownerId).find((item) => item.tipo === 'pagamento');
+  return alert ? publicMetaAlert(alert) : null;
+}
+
+/**
+ * Consulta custos reais (`pricing_analytics`) e linhas de crédito diretamente na Meta Cloud API.
+ */
+export async function getWhatsappMetaBillingStatus(
+  ownerId: string,
+  options: { start?: string; end?: string; category?: string },
+) {
+  assertActiveLandlord(ownerId);
+  const db = getDb();
+  const integration = db
+    .prepare('SELECT provider FROM zernio_integracoes WHERE id_usuario = ?')
+    .get(ownerId) as { provider?: string } | undefined;
+
+  const provider = normalizeProvider(integration?.provider);
+  const paymentAlert = findActivePaymentAlert(ownerId);
+
+  if (provider !== 'meta') {
+    return {
+      supported: false,
+      provider,
+      billingHubUrl: META_BILLING_HUB_URL,
+      paymentAlert,
+      message:
+        'A consulta oficial de custos e faturamento na API da Meta está disponível apenas quando o canal ativo é Meta Cloud API.',
+    };
+  }
+
+  const startDate = new Date(String(options.start ?? ''));
+  const endDate = new Date(String(options.end ?? ''));
+  const rangeDays = (endDate.getTime() - startDate.getTime()) / 86400000;
+  if (
+    !Number.isFinite(startDate.getTime()) ||
+    !Number.isFinite(endDate.getTime()) ||
+    !Number.isFinite(rangeDays) ||
+    rangeDays < 0 ||
+    rangeDays > 366
+  ) {
+    throw new PublicError('Selecione um período válido de até 12 meses.', 400);
+  }
+
+  const nowUnix = Math.floor(Date.now() / 1000);
+  const startUnix = Math.floor(startDate.getTime() / 1000);
+  if (startUnix > nowUnix) {
+    throw new PublicError('A data inicial não pode estar no futuro.', 400);
+  }
+  const endUnix = Math.min(Math.floor(endDate.getTime() / 1000), nowUnix);
+
+  const channel = resolveChannel(ownerId);
+  if (channel.provider !== 'meta' || !channel.wabaId) {
+    return {
+      supported: false,
+      provider: channel.provider,
+      billingHubUrl: META_BILLING_HUB_URL,
+      paymentAlert,
+      message:
+        'A consulta oficial de custos e faturamento na API da Meta está disponível apenas quando o canal ativo é Meta Cloud API.',
+    };
+  }
+
+  const rawCategory = typeof options.category === 'string' ? options.category.trim().toUpperCase() : '';
+  const appliedCategory = KNOWN_TEMPLATE_CATEGORIES.includes(
+    rawCategory as (typeof KNOWN_TEMPLATE_CATEGORIES)[number],
+  )
+    ? rawCategory
+    : null;
+
+  let rawAnalytics: Record<string, unknown>;
+  try {
+    rawAnalytics = await getWabaPricingAnalytics(channel.wabaId, channel.token, {
+      startUnix,
+      endUnix: Math.max(startUnix, endUnix),
+      categories: appliedCategory ? [appliedCategory] : undefined,
+    });
+  } catch (error) {
+    if (error instanceof MetaApiError) {
+      const classified = classifyMetaError(error);
+      let latestPaymentAlert = paymentAlert;
+      if (classified) {
+        try {
+          await recordAndNotifyMetaAlert(ownerId, classified);
+          latestPaymentAlert = findActivePaymentAlert(ownerId);
+        } catch {
+          // Mantém o erro principal da Meta mesmo se o registro do alerta falhar.
+        }
+      }
+      throw new PublicError(
+        describeMetaError(error),
+        error.status >= 400 && error.status < 500 ? error.status : 502,
+        {
+          billingHubUrl: META_BILLING_HUB_URL,
+          paymentAlert: latestPaymentAlert,
+        },
+      );
+    }
+    throw error;
+  }
+
+  const parsed = parseWabaPricingAnalytics(rawAnalytics);
+  let extendedCredits: ReturnType<typeof parseExtendedCredits> = [];
+  if (parsed.ownerBusinessId) {
+    try {
+      const rawCredits = await getBusinessExtendedCredits(parsed.ownerBusinessId, channel.token);
+      extendedCredits = parseExtendedCredits(rawCredits);
+    } catch {
+      // Opcional: pode exigir permissão business_management ou não haver linha de crédito.
+      extendedCredits = [];
+    }
+  }
+
+  return {
+    supported: true,
+    provider: 'meta',
+    billingHubUrl: META_BILLING_HUB_URL,
+    wabaId: parsed.wabaId ?? channel.wabaId,
+    wabaName: parsed.wabaName,
+    currency: parsed.currency,
+    period: { startUnix, endUnix: Math.max(startUnix, endUnix) },
+    appliedCategory,
+    totalCost: parsed.totalCost,
+    totalVolume: parsed.totalVolume,
+    billableVolume: parsed.billableVolume,
+    freeVolume: parsed.freeVolume,
+    rows: parsed.rows,
+    extendedCredits,
+    paymentAlert: findActivePaymentAlert(ownerId),
+    consultedAt: new Date().toISOString(),
   };
 }
 

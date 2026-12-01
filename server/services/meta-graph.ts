@@ -213,8 +213,42 @@ export async function debugToken(inputToken: string): Promise<MetaTokenInfo> {
 export async function getWaba(wabaId: string, token: string): Promise<Record<string, unknown>> {
   return graphJson<Record<string, unknown>>(`${wabaId}`, {
     token,
-    query: { fields: 'id,name,message_template_namespace,owner_business_info' },
+    query: { fields: 'id,name,currency,message_template_namespace,owner_business_info' },
   });
+}
+
+const VALID_PRICING_CATEGORIES = new Set(['MARKETING', 'UTILITY', 'AUTHENTICATION']);
+
+export async function getWabaPricingAnalytics(
+  wabaId: string,
+  token: string,
+  options: { startUnix: number; endUnix: number; categories?: string[] },
+): Promise<Record<string, unknown>> {
+  const categories = (options.categories ?? [])
+    .map((c) => String(c).trim().toUpperCase())
+    .filter((c) => VALID_PRICING_CATEGORIES.has(c));
+
+  const categoryClause = categories.length > 0 ? `.pricing_categories(${JSON.stringify(categories)})` : '';
+  const pricingField =
+    `pricing_analytics.start(${Math.floor(options.startUnix)}).end(${Math.floor(options.endUnix)})` +
+    `.granularity(DAILY).metric_types(["COST","VOLUME"]).dimensions(["PRICING_CATEGORY","PRICING_TYPE","COUNTRY"])` +
+    categoryClause;
+
+  return graphJson<Record<string, unknown>>(`${wabaId}`, {
+    token,
+    query: { fields: `id,name,currency,owner_business_info,${pricingField}` },
+  });
+}
+
+export async function getBusinessExtendedCredits(
+  businessId: string,
+  token: string,
+): Promise<Record<string, unknown>[]> {
+  const payload = await graphJson<{ data?: Record<string, unknown>[] }>(`${businessId}/extendedcredits`, {
+    token,
+    query: { fields: 'id,credit_type,legal_entity_name,balance,credit_available,max_balance' },
+  });
+  return Array.isArray(payload.data) ? payload.data : [];
 }
 
 export async function listPhoneNumbers(wabaId: string, token: string): Promise<MetaPhoneNumber[]> {

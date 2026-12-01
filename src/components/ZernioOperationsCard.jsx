@@ -1,9 +1,65 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Activity, AlertCircle, CheckCircle2, CircleDollarSign, Clock3, Copy, Loader2, RefreshCw, Search, Send, XCircle } from 'lucide-react';
+import { Activity, AlertCircle, AlertTriangle, Calendar, CheckCircle2, CircleDollarSign, Clock3, Copy, CreditCard, ExternalLink, Filter, Loader2, RefreshCw, RotateCcw, Search, Send, XCircle } from 'lucide-react';
 import { api } from '../services/api';
 
-const periodBounds = (period) => {
+const META_BILLING_HUB_URL = 'https://business.facebook.com/billing_hub/accounts';
+
+const formatCurrencyValue = (amount, currency = 'BRL') => {
+  const num = Number(amount);
+  if (!Number.isFinite(num)) return '—';
+  const code = String(currency || 'BRL').toUpperCase();
+  try {
+    return num.toLocaleString('pt-BR', {
+      style: 'currency',
+      currency: code,
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 4,
+    });
+  } catch {
+    return `${code} ${num.toFixed(4)}`;
+  }
+};
+
+const pricingTypeLabel = (pricingType) => ({
+  REGULAR: 'Tarifada (Regular)',
+  FREE_CUSTOMER_SERVICE: 'Gratuita (Atendimento 24h)',
+  FREE_ENTRY_POINT: 'Gratuita (Ponto de entrada)',
+}[pricingType] || pricingType || '—');
+
+const toDateInputValue = (date) => {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+};
+
+const parseLocalDateInput = (value, endOfDay = false) => {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(value || ''))) return null;
+  const [year, month, day] = value.split('-').map(Number);
+  const date = endOfDay
+    ? new Date(year, month - 1, day, 23, 59, 59, 999)
+    : new Date(year, month - 1, day, 0, 0, 0, 0);
+  if (Number.isNaN(date.getTime())) return null;
+  return date;
+};
+
+const periodBounds = (period, customStart, customEnd) => {
   const today = new Date();
+  if (period === 'custom') {
+    const startDate = parseLocalDateInput(customStart, false);
+    const endDate = parseLocalDateInput(customEnd, true);
+    if (!startDate || !endDate) {
+      return { error: 'Informe a data inicial e a data final para filtrar.' };
+    }
+    const rangeDays = (endDate.getTime() - startDate.getTime()) / 86400000;
+    if (rangeDays < 0) {
+      return { error: 'A data inicial deve ser anterior ou igual à data final.' };
+    }
+    if (rangeDays > 366) {
+      return { error: 'Selecione um período personalizado de até 12 meses.' };
+    }
+    return { start: startDate.toISOString(), end: endDate.toISOString() };
+  }
   if (period === 'today') {
     const start = new Date(today.getFullYear(), today.getMonth(), today.getDate());
     return { start: start.toISOString(), end: today.toISOString() };
@@ -45,6 +101,14 @@ const deliveryPresentation = {
 
 export default function ZernioOperationsCard() {
   const [period, setPeriod] = useState('month');
+  const [customStartDate, setCustomStartDate] = useState(() => {
+    const now = new Date();
+    return toDateInputValue(new Date(now.getFullYear(), now.getMonth(), 1));
+  });
+  const [customEndDate, setCustomEndDate] = useState(() => toDateInputValue(new Date()));
+  const [categoryFilter, setCategoryFilter] = useState('');
+  const [typeFilter, setTypeFilter] = useState('');
+  const [statusFilter, setStatusFilter] = useState('');
   const [analytics, setAnalytics] = useState([]);
   const [activity, setActivity] = useState([]);
   const [activityPage, setActivityPage] = useState(1);
@@ -59,27 +123,93 @@ export default function ZernioOperationsCard() {
   const [analyticsNotice, setAnalyticsNotice] = useState('');
   const [activityError, setActivityError] = useState('');
   const [loading, setLoading] = useState(true);
+  const [metaBilling, setMetaBilling] = useState(null);
+  const [metaBillingLoading, setMetaBillingLoading] = useState(false);
+  const [metaBillingError, setMetaBillingError] = useState('');
+  const [metaConsultedKey, setMetaConsultedKey] = useState('');
+
+  const currentMetaFilterKey = `${period}|${period === 'custom' ? `${customStartDate}|${customEndDate}` : ''}|${categoryFilter}`;
+  const metaFiltersDirty = Boolean(metaConsultedKey && metaConsultedKey !== currentMetaFilterKey);
+
+  const consultMetaBilling = useCallback(async () => {
+    const bounds = periodBounds(period, customStartDate, customEndDate);
+    if (bounds.error) {
+      setMetaBillingError(bounds.error);
+      return;
+    }
+    setMetaBillingLoading(true);
+    setMetaBillingError('');
+    try {
+      const params = new URLSearchParams({
+        start: bounds.start,
+        end: bounds.end,
+        ...(categoryFilter ? { category: categoryFilter } : {}),
+      });
+      const data = await api.get(`/whatsapp/meta-billing-status?${params.toString()}`);
+      setMetaBilling(data);
+      setMetaConsultedKey(currentMetaFilterKey);
+    } catch (error) {
+      setMetaBillingError(errorFrom(error));
+    } finally {
+      setMetaBillingLoading(false);
+    }
+  }, [period, customStartDate, customEndDate, categoryFilter, currentMetaFilterKey]);
 
   useEffect(() => {
     const timeout = setTimeout(() => {
       const value = searchInput.trim();
-      setSearchTerm(value.length >= 3 ? value : '');
+      setSearchTerm(value.length >= 2 ? value : '');
     }, 300);
     return () => clearTimeout(timeout);
   }, [searchInput]);
+
+  const hasCustomFilters = Boolean(
+    period === 'custom' || categoryFilter || typeFilter || statusFilter || searchInput.trim(),
+  );
+
+  const resetFilters = () => {
+    const now = new Date();
+    setPeriod('month');
+    setCustomStartDate(toDateInputValue(new Date(now.getFullYear(), now.getMonth(), 1)));
+    setCustomEndDate(toDateInputValue(now));
+    setCategoryFilter('');
+    setTypeFilter('');
+    setStatusFilter('');
+    setSearchInput('');
+    setSearchTerm('');
+    setActivityPage(1);
+  };
 
   const load = useCallback(async () => {
     setLoading(true);
     setAnalyticsError('');
     setAnalyticsNotice('');
     setActivityError('');
-    const bounds = periodBounds(period);
-    const analyticsParams = new URLSearchParams(bounds);
+    const bounds = periodBounds(period, customStartDate, customEndDate);
+    if (bounds.error) {
+      setAnalytics([]);
+      setActivity([]);
+      setActivityTotal(0);
+      setActivityTotalPages(1);
+      setAnalyticsError(bounds.error);
+      setActivityError(bounds.error);
+      setLoading(false);
+      return;
+    }
+
+    const sharedFilters = {
+      start: bounds.start,
+      end: bounds.end,
+      ...(categoryFilter ? { category: categoryFilter } : {}),
+      ...(typeFilter ? { type: typeFilter } : {}),
+      ...(searchTerm ? { search: searchTerm } : {}),
+    };
+    const analyticsParams = new URLSearchParams(sharedFilters);
     const activityParams = new URLSearchParams({
-      ...bounds,
+      ...sharedFilters,
+      ...(statusFilter ? { status: statusFilter } : {}),
       page: String(activityPage),
       pageSize: '25',
-      ...(searchTerm ? { search: searchTerm } : {}),
     });
 
     const [costRes, activityRes, healthRes] = await Promise.allSettled([
@@ -119,7 +249,7 @@ export default function ZernioOperationsCard() {
       setCallbackUrl(hData?.callbackUrl || '');
     }
     setLoading(false);
-  }, [period, activityPage, searchTerm]);
+  }, [period, customStartDate, customEndDate, categoryFilter, typeFilter, statusFilter, activityPage, searchTerm]);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -165,13 +295,123 @@ export default function ZernioOperationsCard() {
             <h2 className="flex items-center gap-2 text-base font-bold text-white"><CircleDollarSign size={18} className="text-indigo-500" /> Custos de mensagens</h2>
             <p className="mt-1 text-xs text-slate-500">Valores aproximados da Meta para o seu canal WhatsApp.</p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <select aria-label="Período de custos e logs" value={period} onChange={(event) => { setActivityPage(1); setPeriod(event.target.value); }} className="rounded-lg border border-slate-300 bg-[#f5f5f7] px-3 py-2 text-xs text-[#1d1d1f]">
-              <option value="today">Hoje</option><option value="yesterday">Ontem</option><option value="month">Este mês</option><option value="30">Últimos 30 dias</option><option value="90">Últimos 90 dias</option>
+              <option value="today">Hoje</option>
+              <option value="yesterday">Ontem</option>
+              <option value="month">Este mês</option>
+              <option value="30">Últimos 30 dias</option>
+              <option value="90">Últimos 90 dias</option>
+              <option value="custom">Período personalizado</option>
             </select>
+            {hasCustomFilters && (
+              <button type="button" onClick={resetFilters} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100">
+                <RotateCcw size={13} /> Limpar filtros
+              </button>
+            )}
             <button type="button" onClick={load} disabled={loading} className="inline-flex items-center gap-2 rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 disabled:opacity-50">
               <RefreshCw size={14} className={loading ? 'animate-spin' : ''} /> Atualizar
             </button>
+          </div>
+        </div>
+
+        <div className="mt-4 rounded-lg border border-slate-200 bg-slate-50/90 p-3.5">
+          <div className="mb-2.5 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-600">
+            <Filter size={13} className="text-indigo-500" />
+            <span>Filtro personalizado de custos e envios</span>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            {period === 'custom' && (
+              <>
+                <div>
+                  <label htmlFor="zernio-custom-start" className="mb-1 flex items-center gap-1 text-[11px] font-medium text-slate-600">
+                    <Calendar size={12} /> Data inicial
+                  </label>
+                  <input
+                    id="zernio-custom-start"
+                    type="date"
+                    value={customStartDate}
+                    max={customEndDate || undefined}
+                    onChange={(event) => { setActivityPage(1); setCustomStartDate(event.target.value); }}
+                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-[#1d1d1f]"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="zernio-custom-end" className="mb-1 flex items-center gap-1 text-[11px] font-medium text-slate-600">
+                    <Calendar size={12} /> Data final
+                  </label>
+                  <input
+                    id="zernio-custom-end"
+                    type="date"
+                    value={customEndDate}
+                    min={customStartDate || undefined}
+                    onChange={(event) => { setActivityPage(1); setCustomEndDate(event.target.value); }}
+                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-[#1d1d1f]"
+                  />
+                </div>
+              </>
+            )}
+            <div>
+              <label htmlFor="zernio-category-filter" className="mb-1 block text-[11px] font-medium text-slate-600">Categoria do template</label>
+              <select
+                id="zernio-category-filter"
+                value={categoryFilter}
+                onChange={(event) => { setActivityPage(1); setCategoryFilter(event.target.value); }}
+                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-[#1d1d1f]"
+              >
+                <option value="">Todas as categorias</option>
+                <option value="MARKETING">Marketing</option>
+                <option value="UTILITY">Utilidade (Utility)</option>
+                <option value="AUTHENTICATION">Autenticação</option>
+                <option value="UNKNOWN">Não identificada</option>
+              </select>
+            </div>
+            <div>
+              <label htmlFor="zernio-type-filter" className="mb-1 block text-[11px] font-medium text-slate-600">Origem / tipo de envio</label>
+              <select
+                id="zernio-type-filter"
+                value={typeFilter}
+                onChange={(event) => { setActivityPage(1); setTypeFilter(event.target.value); }}
+                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-[#1d1d1f]"
+              >
+                <option value="">Todos os tipos</option>
+                <option value="charge">Cobrança</option>
+                <option value="scheduled">Agendamento</option>
+                <option value="payment">Confirmação de pagamento</option>
+                <option value="manual">Envio manual</option>
+              </select>
+            </div>
+            <div>
+              <label htmlFor="zernio-status-filter" className="mb-1 block text-[11px] font-medium text-slate-600">Status nos logs</label>
+              <select
+                id="zernio-status-filter"
+                value={statusFilter}
+                onChange={(event) => { setActivityPage(1); setStatusFilter(event.target.value); }}
+                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-[#1d1d1f]"
+              >
+                <option value="">Todos os status</option>
+                <option value="sent">Enviada</option>
+                <option value="failed">Falhou</option>
+                <option value="sending">Em andamento</option>
+              </select>
+            </div>
+            <div className={period === 'custom' ? 'sm:col-span-2 lg:col-span-2' : ''}>
+              <label htmlFor="zernio-recipient-search" className="mb-1 block text-[11px] font-medium text-slate-600">Template, destinatário ou telefone</label>
+              <div className="relative">
+                <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
+                <input
+                  id="zernio-recipient-search"
+                  type="search"
+                  value={searchInput}
+                  onChange={(event) => { setActivityPage(1); setSearchInput(event.target.value); }}
+                  placeholder="Ex.: cobranca_pix, Carlos, 119..."
+                  className="w-full rounded-lg border border-slate-300 bg-white py-2 pl-8 pr-3 text-xs text-[#1d1d1f] placeholder:text-[#7a7a7a]"
+                />
+              </div>
+              {searchInput.trim().length > 0 && searchInput.trim().length < 2 && (
+                <p className="mt-1 text-[11px] text-slate-500">Digite pelo menos 2 caracteres para filtrar.</p>
+              )}
+            </div>
           </div>
         </div>
 
@@ -193,20 +433,173 @@ export default function ZernioOperationsCard() {
           </>
         )}
         <p className="mt-3 text-[11px] text-slate-500">Estimativa por envio registrado como aceito pela Zernio; a cobranca efetiva depende da entrega e pode variar conforme o parceiro.</p>
+
+        <div className="mt-5 border-t border-slate-200 pt-5">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h3 className="text-sm font-bold text-slate-900">Consulta oficial na Meta (Cloud API)</h3>
+              <p className="mt-0.5 text-xs text-slate-500">
+                Consulte o faturamento real (<span className="font-mono">pricing_analytics</span>) e linhas de crédito diretamente na Meta.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={consultMetaBilling}
+                disabled={metaBillingLoading}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-2 text-xs font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
+              >
+                {metaBillingLoading ? <Loader2 size={14} className="animate-spin" /> : <RefreshCw size={14} />}
+                {metaBilling ? 'Atualizar consulta Meta' : 'Consultar custo real na Meta'}
+              </button>
+              <a
+                href={metaBilling?.billingHubUrl || META_BILLING_HUB_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+              >
+                Ver fatura / saldo na Meta <ExternalLink size={13} />
+              </a>
+            </div>
+          </div>
+
+          {metaFiltersDirty && (
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+              <span className="flex items-center gap-1.5">
+                <AlertTriangle size={14} className="shrink-0" />
+                Os filtros de período ou categoria foram alterados após a última consulta na Meta.
+              </span>
+              <button
+                type="button"
+                onClick={consultMetaBilling}
+                disabled={metaBillingLoading}
+                className="font-semibold text-indigo-700 underline hover:text-indigo-900 disabled:opacity-50"
+              >
+                Atualizar agora
+              </button>
+            </div>
+          )}
+
+          {metaBilling?.paymentAlert && (
+            <div className="mt-3 flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-900">
+              <AlertCircle size={15} className="mt-0.5 shrink-0 text-red-600" />
+              <div className="min-w-0 flex-1">
+                <p className="font-semibold">
+                  {metaBilling.paymentAlert.titulo || 'Alerta de pagamento na Meta'}
+                  {metaBilling.paymentAlert.codigo ? ` (código ${metaBilling.paymentAlert.codigo})` : ''}
+                </p>
+                {metaBilling.paymentAlert.descricao && <p className="mt-0.5">{metaBilling.paymentAlert.descricao}</p>}
+                {metaBilling.paymentAlert.detalhe && <p className="mt-1 text-[11px] text-red-700">{metaBilling.paymentAlert.detalhe}</p>}
+              </div>
+            </div>
+          )}
+
+          {metaBillingError && (
+            <div className="mt-3 flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-800">
+              <AlertCircle size={15} className="mt-0.5 shrink-0" />
+              <span>{metaBillingError}</span>
+            </div>
+          )}
+
+          {metaBilling && metaBilling.supported === false && (
+            <div className="mt-3 flex items-start gap-2 rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs text-slate-700">
+              <AlertCircle size={15} className="mt-0.5 shrink-0 text-slate-500" />
+              <span>{metaBilling.message}</span>
+            </div>
+          )}
+
+          {metaBilling?.supported && (
+            <div className="mt-4 space-y-4">
+              <div className="grid gap-3 sm:grid-cols-3">
+                <div className="rounded-lg border border-indigo-200 bg-indigo-50/60 p-4">
+                  <p className="text-xs text-slate-600">Custo oficial Meta ({metaBilling.currency || 'USD'})</p>
+                  <p className="mt-1 text-2xl font-bold text-slate-900">
+                    {formatCurrencyValue(metaBilling.totalCost, metaBilling.currency)}
+                  </p>
+                  <p className="mt-1 text-[11px] text-slate-500">
+                    {metaBilling.wabaName ? `WABA: ${metaBilling.wabaName}` : 'Valor consolidado pela Meta no período.'}
+                  </p>
+                </div>
+                <div className="rounded-lg border border-slate-200 bg-slate-50 p-4">
+                  <p className="text-xs text-slate-600">Mensagens tarifadas</p>
+                  <p className="mt-1 text-2xl font-bold text-slate-900">
+                    {Number(metaBilling.billableVolume || 0).toLocaleString('pt-BR')}
+                  </p>
+                  <p className="mt-1 text-[11px] text-slate-500">Envios regulares cobrados pela Meta.</p>
+                </div>
+                <div className="rounded-lg border border-slate-200 bg-slate-50 p-4">
+                  <p className="text-xs text-slate-600">Mensagens gratuitas</p>
+                  <p className="mt-1 text-2xl font-bold text-slate-900">
+                    {Number(metaBilling.freeVolume || 0).toLocaleString('pt-BR')}
+                  </p>
+                  <p className="mt-1 text-[11px] text-slate-500">Janela de atendimento 24h e pontos gratuitos.</p>
+                </div>
+              </div>
+
+              {Array.isArray(metaBilling.rows) && metaBilling.rows.length > 0 ? (
+                <div className="overflow-x-auto rounded-lg border border-[#e0e0e0] bg-white">
+                  <table className="w-full text-left text-xs">
+                    <thead className="bg-[#f5f5f7] text-[#66666a]">
+                      <tr>
+                        <th className="px-3 py-2 font-semibold">Categoria</th>
+                        <th className="px-3 py-2 font-semibold">Tipo de tarifa</th>
+                        <th className="px-3 py-2 font-semibold">País</th>
+                        <th className="px-3 py-2 text-right font-semibold">Volume</th>
+                        <th className="px-3 py-2 text-right font-semibold">Custo oficial</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#e0e0e0] bg-white">
+                      {metaBilling.rows.map((row) => (
+                        <tr key={`${row.category}-${row.pricingType}-${row.country}`}>
+                          <td className="px-3 py-2 font-medium text-[#1d1d1f]">{row.category}</td>
+                          <td className="px-3 py-2 text-[#4b4b4d]">{pricingTypeLabel(row.pricingType)}</td>
+                          <td className="px-3 py-2 text-[#4b4b4d]">{row.country === 'UNKNOWN' ? 'Não identificado' : row.country}</td>
+                          <td className="px-3 py-2 text-right tabular-nums text-[#4b4b4d]">{Number(row.volume || 0).toLocaleString('pt-BR')}</td>
+                          <td className="px-3 py-2 text-right tabular-nums text-[#1d1d1f]">{formatCurrencyValue(row.cost, metaBilling.currency)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
+                <p className="rounded-lg border border-dashed border-slate-300 p-4 text-center text-xs text-slate-500">
+                  A Meta não retornou registros de tarifa para o período e categoria selecionados.
+                </p>
+              )}
+
+              {Array.isArray(metaBilling.extendedCredits) && metaBilling.extendedCredits.length > 0 && (
+                <div className="rounded-lg border border-slate-200 bg-slate-50 p-3.5">
+                  <h4 className="flex items-center gap-1.5 text-xs font-bold text-slate-800">
+                    <CreditCard size={14} className="text-indigo-500" /> Linha de Crédito Corporativa
+                  </h4>
+                  <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                    {metaBilling.extendedCredits.map((credit) => (
+                      <div key={credit.id} className="rounded-lg border border-slate-200 bg-white p-3 text-xs">
+                        <p className="font-semibold text-slate-900">{credit.legalEntityName || 'Linha de crédito Meta'}</p>
+                        {credit.creditType && <p className="text-[11px] text-slate-500">Tipo: {credit.creditType}</p>}
+                        <div className="mt-2 space-y-0.5 text-[11px] text-slate-600">
+                          <p>Saldo utilizado: <b>{formatCurrencyValue(credit.balance?.amount, credit.balance?.currency || metaBilling.currency)}</b></p>
+                          <p>Crédito disponível: <b>{formatCurrencyValue(credit.creditAvailable?.amount, credit.creditAvailable?.currency || metaBilling.currency)}</b></p>
+                          <p>Limite máximo: <b>{formatCurrencyValue(credit.maxBalance?.amount, credit.maxBalance?.currency || metaBilling.currency)}</b></p>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          <p className="mt-3 text-[11px] text-slate-500">
+            Nota: o saldo em aberto de contas pagas no cartão de crédito fica disponível apenas no Billing Hub da Meta.
+          </p>
+        </div>
       </section>
 
       <section className="rounded-xl border border-slate-700 bg-card p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div><h2 className="flex items-center gap-2 text-base font-bold text-white"><Activity size={18} className="text-indigo-500" /> Operação e logs de envio</h2><p className="mt-1 text-xs text-slate-500">Registros do período selecionado; busca por nome a partir de 3 caracteres.</p></div>
+          <div><h2 className="flex items-center gap-2 text-base font-bold text-white"><Activity size={18} className="text-indigo-500" /> Operação e logs de envio</h2><p className="mt-1 text-xs text-slate-500">Registros do período e filtros selecionados acima.</p></div>
           <div className="flex items-center gap-3 text-[11px] text-slate-500"><span><b className="text-red-700">{estimatedFailures}</b> falhas</span><span><b className="text-amber-700">{inProgress}</b> em andamento</span><span><Send size={13} className="inline" /> {activityTotal} registros</span></div>
-        </div>
-        <div className="mt-4 max-w-md">
-          <label htmlFor="zernio-recipient-search" className="mb-1 block text-xs font-medium text-slate-600">Buscar destinatário por nome</label>
-          <div className="relative">
-            <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
-            <input id="zernio-recipient-search" type="search" value={searchInput} onChange={(event) => { setActivityPage(1); setSearchInput(event.target.value); }} placeholder="Digite pelo menos 3 caracteres" className="w-full rounded-lg border border-slate-300 bg-[#f5f5f7] py-2 pl-9 pr-3 text-sm text-[#1d1d1f] placeholder:text-[#7a7a7a]" />
-          </div>
-          {searchInput.trim().length > 0 && searchInput.trim().length < 3 && <p className="mt-1 text-[11px] text-slate-500">Digite mais {3 - searchInput.trim().length} caractere(s) para iniciar a busca.</p>}
         </div>
         <div className={`mt-4 flex items-start gap-2 rounded-lg border p-3 text-xs ${health?.status === 'connected' ? 'border-emerald-200 bg-emerald-50 text-emerald-900' : 'border-amber-200 bg-amber-50 text-amber-900'}`}>
           {health?.status === 'connected' ? <CheckCircle2 size={15} className="mt-0.5 shrink-0" /> : <AlertCircle size={15} className="mt-0.5 shrink-0" />}
