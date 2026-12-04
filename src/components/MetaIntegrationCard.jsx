@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { AlertOctagon, AlertTriangle, CheckCircle2, Cloud, Copy, Info, Loader2, MessageCircle, RefreshCw, ShieldCheck, Trash2, XCircle } from 'lucide-react';
 import { api } from '../services/api';
+import { useConfirm } from '../contexts/ConfirmContext';
 import { useMetaAlerts } from '../hooks/useMetaAlerts';
 
 const ALERT_TONES = {
@@ -11,6 +12,7 @@ const ALERT_TONES = {
 };
 
 const MetaIntegrationCard = () => {
+  const { confirm } = useConfirm();
   const [integration, setIntegration] = useState(null);
   const [callbackUrl, setCallbackUrl] = useState('');
   const [copied, setCopied] = useState(false);
@@ -37,7 +39,13 @@ const MetaIntegrationCard = () => {
     const question = alert.bloqueante
       ? 'Confirmar que o problema na Meta foi regularizado? Os lembretes automáticos serão retomados.'
       : 'Marcar este aviso como resolvido? Ele volta a aparecer se a Meta repetir o erro.';
-    if (!window.confirm(question)) return;
+    const ok = await confirm({
+      title: 'Confirmar regularização',
+      message: question,
+      confirmLabel: 'Confirmar',
+      tone: 'primary',
+    });
+    if (!ok) return;
     setClearingType(alert.tipo);
     try {
       await clearAlert(alert.tipo);
@@ -168,7 +176,12 @@ const MetaIntegrationCard = () => {
   };
 
   const disconnect = async () => {
-    if (!window.confirm('Desconectar o canal da Meta? A credencial será removida do SGA.')) return;
+    const ok = await confirm({
+      title: 'Desconectar canal da Meta',
+      message: 'Desconectar o canal da Meta? A credencial será removida do SGA.',
+      confirmLabel: 'Desconectar',
+    });
+    if (!ok) return;
     setBusy(true);
     setErrorMessage('');
     setNotice('');

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { 
   Plus, Edit3, Trash2, ShieldCheck, History, 
   User, Smartphone, Clock, CheckCircle2, XCircle,
@@ -6,12 +6,14 @@ import {
   ChevronRight, ArrowUpRight, Lock
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
+import { useConfirm } from '../contexts/ConfirmContext';
 import { fechadurasService } from '../services/fechaduras';
 import { toast } from 'react-toastify';
 import FechaduraModal from '../components/FechaduraModal';
 
 const Acessos = () => {
   const { profile } = useAuth();
+  const { confirm } = useConfirm();
   const [locks, setLocks] = useState([]);
   const [logs, setLogs] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -19,14 +21,8 @@ const Acessos = () => {
   const [editingLock, setEditingLock] = useState(null);
   const [activeTab, setActiveTab] = useState('portas'); // 'portas' ou 'logs'
 
-  useEffect(() => {
-    if (profile?.id) {
-      fetchLocks();
-      fetchLogs();
-    }
-  }, [profile]);
-
-  const fetchLocks = async () => {
+  const fetchLocks = useCallback(async () => {
+    if (!profile?.id) return;
     try {
       setLoading(true);
       const data = await fechadurasService.list(profile.id);
@@ -36,19 +32,32 @@ const Acessos = () => {
     } finally {
       setLoading(false);
     }
-  };
+  }, [profile?.id]);
 
-  const fetchLogs = async () => {
+  const fetchLogs = useCallback(async () => {
+    if (!profile?.id) return;
     try {
       const data = await fechadurasService.listLogs(profile.id);
       setLogs(data || []);
     } catch (err) {
       console.error('Erro ao buscar logs:', err);
     }
-  };
+  }, [profile?.id]);
+
+  useEffect(() => {
+    if (profile?.id) {
+      fetchLocks();
+      fetchLogs();
+    }
+  }, [profile?.id, fetchLocks, fetchLogs]);
 
   const deleteLock = async (id) => {
-    if (!window.confirm('Excluir esta fechadura? Todos os logs relacionados serão perdidos.')) return;
+    const ok = await confirm({
+      title: 'Excluir fechadura',
+      message: 'Excluir esta fechadura? Todos os logs relacionados serão perdidos.',
+      confirmLabel: 'Excluir',
+    });
+    if (!ok) return;
     try {
       await fechadurasService.remove(id);
       toast.success('Fechadura removida');

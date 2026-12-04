@@ -23,6 +23,7 @@ import { toast } from 'react-toastify';
 import PixModal from '../components/PixModal';
 import CandidatoDetalheModal from '../components/CandidatoDetalheModal';
 import { useAuth } from '../contexts/AuthContext';
+import { useConfirm } from '../contexts/ConfirmContext';
 import { getSegmentLabels } from '../utils/segmentConfig';
 import { candidatosService } from '../services/candidatos';
 import { CANDIDATO_STATUS, canonicalizarStatusCandidato, podeAlterarStatusCandidato } from '../utils/candidatoStatus';
@@ -68,6 +69,7 @@ const formatLinkExpiration = (expiresAt, active) => {
 
 const Triagem = () => {
   const { profile } = useAuth();
+  const { confirm, prompt } = useConfirm();
   const labels = getSegmentLabels(profile);
   const [candidatos, setCandidatos] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -290,14 +292,21 @@ const Triagem = () => {
   };
 
   const handleConfirmarManualmente = async (candidato) => {
-    const motivo = window.prompt('Informe o motivo da confirmação manual (mínimo de 10 caracteres):')?.trim();
+    const motivo = await prompt({
+      title: 'Confirmação manual de reserva',
+      message: `Informe o motivo da confirmação manual para ${candidato.nome}:`,
+      placeholder: 'Descreva o motivo (mínimo 10 caracteres)...',
+      minLength: 10,
+      confirmLabel: 'Continuar',
+    });
     if (!motivo) return;
-    if (motivo.length < 10) {
-      toast.error('O motivo precisa ter pelo menos 10 caracteres.');
-      return;
-    }
-    if (!window.confirm(`Confirmar manualmente a reserva de ${candidato.nome}? Esta ação ficará registrada no histórico.`))
-      return;
+    const ok = await confirm({
+      title: 'Confirmar reserva manualmente',
+      message: `Confirmar manualmente a reserva de ${candidato.nome}? Esta ação ficará registrada no histórico.`,
+      confirmLabel: 'Confirmar reserva',
+      tone: 'primary',
+    });
+    if (!ok) return;
 
     setUpdatingId(candidato.id);
     try {

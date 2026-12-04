@@ -4,6 +4,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { getSegmentLabels } from '../utils/segmentConfig';
 import { locatariosService } from '../services/locatarios';
 import { toast } from 'react-toastify';
+import { FIELD_LIMITS, tenantQuickSchema, validateWithZod } from '../utils/formSchemas';
 
 const LocatarioModal = ({ isOpen, onClose, onSuccess, locatario = null, userId }) => {
   const { profile } = useAuth();
@@ -27,6 +28,11 @@ const LocatarioModal = ({ isOpen, onClose, onSuccess, locatario = null, userId }
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    const check = validateWithZod(tenantQuickSchema, formData);
+    if (!check.success) {
+      toast.error(check.firstError);
+      return;
+    }
     setLoading(true);
 
     try {
@@ -67,6 +73,7 @@ const LocatarioModal = ({ isOpen, onClose, onSuccess, locatario = null, userId }
             <label className="block text-sm font-medium text-slate-400 mb-1">Nome Completo</label>
             <input
               required
+              maxLength={FIELD_LIMITS.nomeCompleto}
               className="w-full bg-input border border-slate-600 rounded-lg px-4 py-2 text-white focus:border-accent outline-none"
               value={formData.nome_completo}
               onChange={e => setFormData({...formData, nome_completo: e.target.value})}
@@ -77,6 +84,7 @@ const LocatarioModal = ({ isOpen, onClose, onSuccess, locatario = null, userId }
               <label className="block text-sm font-medium text-slate-400 mb-1">WhatsApp</label>
               <input
                 required
+                maxLength={FIELD_LIMITS.whatsapp}
                 className="w-full bg-input border border-slate-600 rounded-lg px-4 py-2 text-white focus:border-accent outline-none"
                 value={formData.whatsapp}
                 onChange={e => setFormData({...formData, whatsapp: e.target.value})}
@@ -85,6 +93,7 @@ const LocatarioModal = ({ isOpen, onClose, onSuccess, locatario = null, userId }
             <div>
               <label className="block text-sm font-medium text-slate-400 mb-1">CPF</label>
               <input
+                maxLength={FIELD_LIMITS.locatarioDoc}
                 className="w-full bg-input border border-slate-600 rounded-lg px-4 py-2 text-white focus:border-accent outline-none"
                 value={formData.cpf}
                 onChange={e => setFormData({...formData, cpf: e.target.value})}
@@ -95,6 +104,7 @@ const LocatarioModal = ({ isOpen, onClose, onSuccess, locatario = null, userId }
             <label className="block text-sm font-medium text-slate-400 mb-1">E-mail</label>
             <input
               type="email"
+              maxLength={FIELD_LIMITS.email}
               className="w-full bg-input border border-slate-600 rounded-lg px-4 py-2 text-white focus:border-accent outline-none"
               value={formData.email}
               onChange={e => setFormData({...formData, email: e.target.value})}

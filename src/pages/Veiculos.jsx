@@ -1,6 +1,7 @@
 import React, { useEffect, useState, useMemo, useCallback } from 'react';
 import { veiculosService } from '../services/veiculos';
 import { useAuth } from '../contexts/AuthContext';
+import { useConfirm } from '../contexts/ConfirmContext';
 import { getSegmentLabels } from '../utils/segmentConfig';
 import { Plus, Edit, Trash2, Search, Loader2, Car, Package, AlertCircle, RefreshCw } from 'lucide-react';
 import { toast } from 'react-toastify';
@@ -9,6 +10,7 @@ import VeiculoModal from '../components/VeiculoModal';
 
 const Veiculos = () => {
   const { profile } = useAuth();
+  const { confirm } = useConfirm();
   const labels = getSegmentLabels(profile);
   const ItemIcon = labels.isVehicles ? Car : Package;
   const statusTabs = useMemo(
@@ -46,7 +48,12 @@ const Veiculos = () => {
   }, [fetchVeiculos]);
 
   const handleDelete = async (id, modelo, placa) => {
-    if (!window.confirm(`Remover ${labels.itemSingular.toLowerCase()} ${modelo} (${placa})? Certifique-se de que não haja contratos ativos.`)) return;
+    const ok = await confirm({
+      title: `Remover ${labels.itemSingular.toLowerCase()}`,
+      message: `Remover ${labels.itemSingular.toLowerCase()} ${modelo} (${placa})? Certifique-se de que não haja contratos ativos.`,
+      confirmLabel: 'Remover',
+    });
+    if (!ok) return;
 
     try {
       await veiculosService.remove(id);

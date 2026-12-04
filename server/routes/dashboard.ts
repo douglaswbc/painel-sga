@@ -251,11 +251,51 @@ router.get('/operational-stats', (req, res) => {
     }
   }
 
+  const userRow = db
+    .prepare('SELECT mp_token_ciphertext FROM usuarios WHERE id = ?')
+    .get(userId) as { mp_token_ciphertext?: string | null } | undefined;
+
+  const waRow = db
+    .prepare(
+      `SELECT provider, api_key_ciphertext, whatsapp_account_id, meta_access_token_ciphertext, meta_phone_number_id
+       FROM zernio_integracoes
+       WHERE id_usuario = ?
+       LIMIT 1`,
+    )
+    .get(userId) as
+    | {
+        provider?: string | null;
+        api_key_ciphertext?: string | null;
+        whatsapp_account_id?: string | null;
+        meta_access_token_ciphertext?: string | null;
+        meta_phone_number_id?: string | null;
+      }
+    | undefined;
+
+  const tenantsCountRow = db
+    .prepare('SELECT COUNT(*) AS total FROM locatarios WHERE id_usuario = ?')
+    .get(userId) as { total: number };
+  const contractsCountRow = db
+    .prepare('SELECT COUNT(*) AS total FROM contratos WHERE id_usuario = ?')
+    .get(userId) as { total: number };
+
+  const hasWhatsapp = Boolean(
+    waRow &&
+      ((waRow.provider === 'meta' && waRow.meta_access_token_ciphertext && waRow.meta_phone_number_id) ||
+        (waRow.provider !== 'meta' && waRow.api_key_ciphertext && waRow.whatsapp_account_id)),
+  );
+
   const fleetStats = { total, alugados, disponiveis, inativos, ocupacao, loading: false };
   res.json({
     fleetStats,
     itemStats: fleetStats,
     candidateStats: { emAnalise, preAprovados, total: candidates.length, loading: false },
+    onboarding: {
+      hasMpToken: Boolean(userRow?.mp_token_ciphertext),
+      hasWhatsapp,
+      hasCustomer: Number(tenantsCountRow?.total ?? 0) > 0,
+      hasContract: Number(contractsCountRow?.total ?? 0) > 0,
+    },
   });
 });
 

@@ -2,6 +2,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import { CheckCircle, Loader2, Send, ShieldCheck, Zap } from 'lucide-react';
 import { useParams } from 'react-router-dom';
 import { candidatosService } from '../services/candidatos';
+import { FIELD_LIMITS, candidateApplicationSchema, validateWithZod } from '../utils/formSchemas';
+import { CharCounter } from '../components/ui/Input';
 
 const initialAnswers = {
   nome: '', cpf: '', telefone: '', email: '', idade_faixa: '',
@@ -51,6 +53,11 @@ const CandidateApplication = () => {
   const handleSubmit = async (event) => {
     event.preventDefault();
     setError('');
+    const check = validateWithZod(candidateApplicationSchema, answers);
+    if (!check.success) {
+      setError(check.firstError);
+      return;
+    }
     if (!privacyNoticeRead) {
       setError('Leia e confirme o aviso de privacidade para enviar sua inscrição.');
       return;
@@ -150,19 +157,25 @@ const CandidateApplication = () => {
                   </select>
                 </label>
                 <label className="sm:col-span-2">
-                  <span className="mb-1.5 block text-sm font-medium text-slate-300">Informações sobre caução disponível</span>
-                  <textarea rows={3} maxLength={120} value={answers.caucao_disponivel} onChange={setAnswer('caucao_disponivel')} placeholder="Opcional" className="w-full resize-y rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-3 text-sm outline-none focus:border-indigo-500" />
+                  <span className="mb-1.5 flex items-center justify-between text-sm font-medium text-slate-300">
+                    <span>Informações sobre caução disponível</span>
+                    <CharCounter value={answers.caucao_disponivel} max={FIELD_LIMITS.candidatoCaucao} />
+                  </span>
+                  <textarea rows={3} maxLength={FIELD_LIMITS.candidatoCaucao} value={answers.caucao_disponivel} onChange={setAnswer('caucao_disponivel')} placeholder="Opcional" className="w-full resize-y rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-3 text-sm outline-none focus:border-indigo-500" />
                 </label>
               </>
             ) : (
               <>
                 <label>
                   <span className="mb-1.5 block text-sm font-medium text-slate-300">Interesse / Plano / Item desejado</span>
-                  <input maxLength={160} value={answers.interesse} onChange={setAnswer('interesse')} placeholder="Opcional" className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-3 text-sm outline-none focus:border-indigo-500" />
+                  <input maxLength={FIELD_LIMITS.candidatoInteresse} value={answers.interesse} onChange={setAnswer('interesse')} placeholder="Opcional" className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-3 text-sm outline-none focus:border-indigo-500" />
                 </label>
                 <label className="sm:col-span-2">
-                  <span className="mb-1.5 block text-sm font-medium text-slate-300">Observações adicionais</span>
-                  <textarea rows={3} maxLength={240} value={answers.observacoes} onChange={setAnswer('observacoes')} placeholder="Compartilhe período desejado, dúvidas ou detalhes relevantes (opcional)" className="w-full resize-y rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-3 text-sm outline-none focus:border-indigo-500" />
+                  <span className="mb-1.5 flex items-center justify-between text-sm font-medium text-slate-300">
+                    <span>Observações adicionais</span>
+                    <CharCounter value={answers.observacoes} max={FIELD_LIMITS.candidatoObservacoes} />
+                  </span>
+                  <textarea rows={3} maxLength={FIELD_LIMITS.candidatoObservacoes} value={answers.observacoes} onChange={setAnswer('observacoes')} placeholder="Compartilhe período desejado, dúvidas ou detalhes relevantes (opcional)" className="w-full resize-y rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-3 text-sm outline-none focus:border-indigo-500" />
                 </label>
               </>
             )}

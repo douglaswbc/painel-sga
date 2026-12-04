@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { CalendarClock, CheckCircle2, Clock3, Loader2, Pause, Play, Plus, RefreshCw, Search, Trash2, UserRound, X } from 'lucide-react';
 import { toast } from 'react-toastify';
 import { useAuth } from '../contexts/AuthContext';
+import { useConfirm } from '../contexts/ConfirmContext';
 import { api } from '../services/api';
 import { agendamentosService } from '../services/agendamentos';
 import { locatariosService } from '../services/locatarios';
@@ -64,7 +65,9 @@ function MetaScheduleModal({ templates, tenants, onClose, onCreated }) {
   const selectedTemplate = approvedTemplates.find((item) => item.id === templateId);
   const labels = useMemo(() => parameterLabels(selectedTemplate), [selectedTemplate]);
 
-  useEffect(() => setParams((current) => labels.map((_, index) => current[index] || '')), [labels.length, templateId]);
+  useEffect(() => {
+    setParams((current) => labels.map((_, index) => current[index] || ''));
+  }, [labels, templateId]);
 
   const submit = async (event) => {
     event.preventDefault();
@@ -127,6 +130,7 @@ function MetaScheduleModal({ templates, tenants, onClose, onCreated }) {
 
 export default function ZernioSchedulesCard() {
   const { profile } = useAuth();
+  const { confirm } = useConfirm();
   const [loading, setLoading] = useState(true);
   const [templates, setTemplates] = useState([]);
   const [channel, setChannel] = useState(null);
@@ -181,8 +185,13 @@ export default function ZernioSchedulesCard() {
     }
   };
 
-  const removeSchedule = (schedule) => {
-    if (window.confirm('Excluir este agendamento?')) executeUpdate(schedule, { __delete: true });
+  const removeSchedule = async (schedule) => {
+    const ok = await confirm({
+      title: 'Excluir agendamento',
+      message: 'Excluir este agendamento?',
+      confirmLabel: 'Excluir',
+    });
+    if (ok) executeUpdate(schedule, { __delete: true });
   };
 
   const filteredSchedules = schedules.filter((schedule) => {

@@ -58,7 +58,7 @@ export default defineConfig([
       '@typescript-eslint/no-unused-vars': unusedVars,
       'react-refresh/only-export-components': [
         'warn',
-        { allowExportNames: ['useAuth', 'getRecurrenceLabel', 'contractSummary'] },
+        { allowExportNames: ['useAuth', 'useConfirm', 'getRecurrenceLabel', 'contractSummary'] },
       ],
     },
   },

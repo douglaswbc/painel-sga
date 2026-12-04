@@ -7,7 +7,9 @@ import {
 } from 'lucide-react';
 import { toast } from 'react-toastify';
 import { useAuth } from '../contexts/AuthContext';
+import { useConfirm } from '../contexts/ConfirmContext';
 import { getSegmentLabels } from '../utils/segmentConfig';
+import { manualChargeSchema, validateWithZod } from '../utils/formSchemas';
 import { useBilling } from '../hooks/useBilling';
 import { cobrancasService } from '../services/cobrancas';
 import { contratosService } from '../services/contratos';
@@ -34,6 +36,7 @@ const SummaryTile = ({ label, value, color, desc, isTotal = false }) => (
 
 const Cobrancas = () => {
   const { profile } = useAuth();
+  const { confirm } = useConfirm();
   const labels = getSegmentLabels(profile);
   const { cobrancas, locatarios, loading, fetch: fetchCobrancas, markAsPaid, cancel, runDailyBilling } = useBilling(profile?.id);
   const [generating, setGenerating] = useState(false);
@@ -114,7 +117,12 @@ const Cobrancas = () => {
   };
 
   const handleCancelar = async (id) => {
-    if (!window.confirm("Tem certeza que deseja CANCELAR esta cobrança?")) return;
+    const ok = await confirm({
+      title: 'Cancelar cobrança',
+      message: 'Tem certeza que deseja cancelar esta cobrança?',
+      confirmLabel: 'Cancelar cobrança',
+    });
+    if (!ok) return;
     try { await cancel(id); } catch (err) { toast.error("Erro ao cancelar: " + err.message); }
   };
 
@@ -175,6 +183,11 @@ const Cobrancas = () => {
 
   const handleSaveManual = async (e) => {
     e.preventDefault();
+    const check = validateWithZod(manualChargeSchema, manualData);
+    if (!check.success) {
+      toast.error(check.firstError);
+      return;
+    }
     try {
       if (manualData.tipo === 'despesa') {
         await cobrancasService.create({
@@ -537,7 +550,7 @@ const Cobrancas = () => {
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
                 <label className="text-[10px] font-black text-zinc-500 uppercase">Valor (R$)</label>
-                <input required type="number" step="0.01" className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-3 text-white font-bold outline-none focus:border-indigo-500"
+                <input required type="number" step="0.01" min="0.01" max="1000000" className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-3 text-white font-bold outline-none focus:border-indigo-500"
                   value={manualData.valor} onChange={e => setManualData({ ...manualData, valor: e.target.value })} />
               </div>
               <div className="space-y-2">

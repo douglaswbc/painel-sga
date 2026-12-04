@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useAuth } from '../contexts/AuthContext';
+import { useConfirm } from '../contexts/ConfirmContext';
 import { usuariosService } from '../services/usuarios';
 import {
   ShieldAlert, Users, Plus, Edit,
@@ -23,6 +24,7 @@ const SUB_BADGE = {
 
 const Admin = () => {
   const { profile } = useAuth();
+  const { confirm } = useConfirm();
   const [activeTab, setActiveTab] = useState('usuarios');
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -58,7 +60,12 @@ const Admin = () => {
   };
 
   const deleteUser = async (id, nome) => {
-    if (!window.confirm(`⚠️ ATENÇÃO: Deseja realmente excluir o usuário "${nome}"? \n\nEsta ação é IRREVERSÍVEL e apagará os dados vinculados a esta conta, incluindo contratos, locatários, veículos e cobranças.`)) return;
+    const ok = await confirm({
+      title: 'Excluir usuário',
+      message: `Deseja realmente excluir o usuário "${nome}"?\n\nEsta ação é irreversível e apagará os dados vinculados a esta conta, incluindo contratos, locatários, veículos e cobranças.`,
+      confirmLabel: 'Excluir usuário',
+    });
+    if (!ok) return;
 
     try {
       setLoading(true);

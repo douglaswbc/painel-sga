@@ -2,6 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { X, Lock, Key, Save, ShieldCheck } from 'lucide-react';
 import { fechadurasService } from '../services/fechaduras';
 import { toast } from 'react-toastify';
+import { FIELD_LIMITS, lockSchema, validateWithZod } from '../utils/formSchemas';
+import { CharCounter } from './ui/Input';
 
 const FechaduraModal = ({ isOpen, onClose, fechadura, onSuccess }) => {
   const [loading, setLoading] = useState(false);
@@ -27,13 +29,18 @@ const FechaduraModal = ({ isOpen, onClose, fechadura, onSuccess }) => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    setLoading(true);
+    const dataToSave = {
+      ...formData,
+      identificador: formData.identificador.toLowerCase().trim().replace(/\s+/g, '-'),
+    };
+    const check = validateWithZod(lockSchema, dataToSave);
+    if (!check.success) {
+      toast.error(check.firstError);
+      return;
+    }
 
+    setLoading(true);
     try {
-      const dataToSave = {
-        ...formData,
-        identificador: formData.identificador.toLowerCase().trim().replace(/\s+/g, '-')
-      };
 
       if (fechadura) {
         await fechadurasService.update(fechadura.id, dataToSave);
@@ -67,12 +74,16 @@ const FechaduraModal = ({ isOpen, onClose, fechadura, onSuccess }) => {
         <form onSubmit={handleSubmit} className="p-6 space-y-6">
           <div className="space-y-4">
             <div className="space-y-2">
-              <label className="text-[10px] font-black text-zinc-500 uppercase tracking-widest">Nome da Porta</label>
+              <div className="flex items-center justify-between">
+                <label className="text-[10px] font-black text-zinc-500 uppercase tracking-widest">Nome da Porta</label>
+                <CharCounter value={formData.nome} max={FIELD_LIMITS.fechaduraNome} />
+              </div>
               <div className="relative">
                 <Lock className="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-600" size={18} />
                 <input
                   required
                   type="text"
+                  maxLength={FIELD_LIMITS.fechaduraNome}
                   placeholder="Ex: Entrada Principal, Garagem..."
                   className="w-full bg-zinc-950 border border-zinc-800 rounded-xl pl-10 pr-4 py-3 text-zinc-100 outline-none focus:border-indigo-500 transition-all font-medium"
                   value={formData.nome}
@@ -84,13 +95,17 @@ const FechaduraModal = ({ isOpen, onClose, fechadura, onSuccess }) => {
             <div className="space-y-2">
               <label className="text-[10px] font-black text-zinc-500 uppercase tracking-widest flex justify-between">
                 <span>Identificador Único</span>
-                <span className="text-[9px] text-zinc-600 normal-case italic">Usado no comando "Abrir [ID]"</span>
+                <span className="flex items-center gap-2">
+                  <span className="text-[9px] text-zinc-600 normal-case italic">Comando &quot;Abrir [ID]&quot;</span>
+                  <CharCounter value={formData.identificador} max={FIELD_LIMITS.fechaduraIdentificador} />
+                </span>
               </label>
               <div className="relative">
                 <Key className="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-600" size={18} />
                 <input
                   required
                   type="text"
+                  maxLength={FIELD_LIMITS.fechaduraIdentificador}
                   placeholder="Ex: porta-01, bloco-a"
                   className="w-full bg-zinc-950 border border-zinc-800 rounded-xl pl-10 pr-4 py-3 text-zinc-100 outline-none focus:border-indigo-500 transition-all font-mono text-sm"
                   value={formData.identificador}

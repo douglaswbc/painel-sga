@@ -6,7 +6,9 @@ import {
 } from 'lucide-react';
 import { toast } from 'react-toastify';
 import { useAuth } from '../contexts/AuthContext';
+import { useConfirm } from '../contexts/ConfirmContext';
 import { getSegmentLabels } from '../utils/segmentConfig';
+import { FIELD_LIMITS, tenantFullSchema, validateWithZod } from '../utils/formSchemas';
 import { useTenants } from '../hooks/useTenants';
 import { Button } from '../components/ui/Button';
 import { PageHeader } from '../components/ui/PageHeader';
@@ -51,6 +53,7 @@ const emptyForm = { nome_completo: '', whatsapp: '', email: '', documento: 'CPF'
 
 const Locatarios = () => {
   const { profile } = useAuth();
+  const { confirm } = useConfirm();
   const labels = getSegmentLabels(profile);
   const { tenants, loading, create, update, toggleStatus, remove } = useTenants(profile?.id);
 
@@ -155,10 +158,8 @@ const Locatarios = () => {
     e.preventDefault();
     setFieldErrors({});
 
-    const errors = {};
-    if (!formData.nome_completo.trim()) errors.nome_completo = 'Nome e obrigatorio.';
-    const wppDigits = formData.whatsapp.replace(/\D/g, '');
-    if (wppDigits.length < 10) errors.whatsapp = 'WhatsApp invalido. Minimo 10 digitos.';
+    const check = validateWithZod(tenantFullSchema, formData);
+    const errors = { ...check.fieldErrors };
     if (formData.documento === 'CPF' && !validarCPF(formData.cpf)) {
       errors.cpf = 'CPF invalido.';
     }
@@ -168,6 +169,7 @@ const Locatarios = () => {
     }
     if (Object.keys(errors).length > 0) {
       setFieldErrors(errors);
+      toast.error(Object.values(errors)[0]);
       return;
     }
 
@@ -197,7 +199,12 @@ const Locatarios = () => {
   };
 
   const handleDelete = async (id) => {
-    if (!window.confirm(`Excluir este ${labels.customerSingular.toLowerCase()}? Esta ação não pode ser desfeita.`)) return;
+    const ok = await confirm({
+      title: `Excluir ${labels.customerSingular.toLowerCase()}`,
+      message: `Excluir este ${labels.customerSingular.toLowerCase()}? Esta ação não pode ser desfeita.`,
+      confirmLabel: 'Excluir',
+    });
+    if (!ok) return;
     try {
       await remove(id);
     } catch (err) {
@@ -412,20 +419,21 @@ const Locatarios = () => {
               <SectionHeader>Dados de Identificação</SectionHeader>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                 <div className="md:col-span-2">
-                  <Input label="Nome Completo" required value={formData.nome_completo}
+                  <Input label="Nome Completo" required maxLength={FIELD_LIMITS.nomeCompleto}
+                    value={formData.nome_completo} error={fieldErrors.nome_completo}
                     onChange={e => setFormData({ ...formData, nome_completo: e.target.value })} />
                 </div>
-                <Input label="WhatsApp" required placeholder="5511999999999"
+                <Input label="WhatsApp" required maxLength={FIELD_LIMITS.whatsappMasked} placeholder="5511999999999"
                   value={formData.whatsapp} onChange={e => handleInputChange('whatsapp', e.target.value)}
                   error={fieldErrors.whatsapp} />
-                <Input label="E-mail" type="email" placeholder="cliente@exemplo.com"
-                  value={formData.email} onChange={e => setFormData({ ...formData, email: e.target.value })} />
+                <Input label="E-mail" type="email" maxLength={FIELD_LIMITS.email} placeholder="cliente@exemplo.com"
+                  value={formData.email} error={fieldErrors.email} onChange={e => setFormData({ ...formData, email: e.target.value })} />
                 <Select label="Tipo Doc." value={formData.documento}
                   onChange={e => setFormData({ ...formData, documento: e.target.value, cpf: '' })}>
                   <option value="CPF">Pessoa Física (CPF)</option>
                   <option value="CNPJ">Pessoa Jurídica (CNPJ)</option>
                 </Select>
-                <Input label={`Número do ${formData.documento}`} required
+                <Input label={`Número do ${formData.documento}`} required maxLength={FIELD_LIMITS.locatarioDoc}
                   value={formData.cpf} onChange={e => handleInputChange('cpf', e.target.value)}
                   error={fieldErrors.cpf} />
               </div>
@@ -434,24 +442,27 @@ const Locatarios = () => {
             <div className="space-y-5">
               <SectionHeader>Localização</SectionHeader>
               <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-5">
-                <Input label="CEP" placeholder="00000-000" value={formData.cep}
+                <Input label="CEP" maxLength={FIELD_LIMITS.locatarioCep} placeholder="00000-000" value={formData.cep}
                   onChange={e => handleInputChange('cep', e.target.value)} error={fieldErrors.cep} />
                 <div className="sm:col-span-1 md:col-span-2">
-                  <Input label="Rua / Logradouro" required value={formData.rua}
-                    onChange={e => setFormData({ ...formData, rua: e.target.value })} />
+                  <Input label="Rua / Logradouro" required maxLength={FIELD_LIMITS.locatarioRua} value={formData.rua}
+                    error={fieldErrors.rua} onChange={e => setFormData({ ...formData, rua: e.target.value })} />
                 </div>
-                <Input label="Nº" required value={formData.numero}
-                  onChange={e => setFormData({ ...formData, numero: e.target.value })} />
-                <Input label="Bairro" required value={formData.bairro}
-                  onChange={e => setFormData({ ...formData, bairro: e.target.value })} />
+                <Input label="Nº" required maxLength={FIELD_LIMITS.locatarioNumero} value={formData.numero}
+                  error={fieldErrors.numero} onChange={e => setFormData({ ...formData, numero: e.target.value })} />
+                <Input label="Bairro" required maxLength={FIELD_LIMITS.locatarioBairro} value={formData.bairro}
+                  error={fieldErrors.bairro} onChange={e => setFormData({ ...formData, bairro: e.target.value })} />
                 <div className="sm:col-span-2 md:col-span-1 space-y-2">
                   <label className="text-xs font-black text-zinc-500 uppercase tracking-widest">Cidade/UF</label>
                   <div className="flex gap-2">
-                    <input required type="text" className="flex-1 bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-3 text-zinc-100 outline-none focus:border-indigo-500"
+                    <input required type="text" maxLength={FIELD_LIMITS.locatarioCidade} className="flex-1 bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-3 text-zinc-100 outline-none focus:border-indigo-500"
                       value={formData.cidade} onChange={e => setFormData({ ...formData, cidade: e.target.value })} />
-                    <input required type="text" maxLength={2} className="w-14 bg-zinc-950 border border-zinc-800 rounded-xl py-3 text-center text-zinc-100 uppercase outline-none focus:border-indigo-500 font-bold"
+                    <input required type="text" maxLength={FIELD_LIMITS.locatarioEstado} className="w-14 bg-zinc-950 border border-zinc-800 rounded-xl py-3 text-center text-zinc-100 uppercase outline-none focus:border-indigo-500 font-bold"
                       value={formData.estado} onChange={e => setFormData({ ...formData, estado: e.target.value.toUpperCase() })} />
                   </div>
+                  {(fieldErrors.cidade || fieldErrors.estado) && (
+                    <p className="text-xs font-medium text-red-700">{fieldErrors.cidade || fieldErrors.estado}</p>
+                  )}
                 </div>
               </div>
             </div>

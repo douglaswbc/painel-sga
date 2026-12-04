@@ -12,6 +12,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { toast } from 'react-toastify';
+import { useConfirm } from '../contexts/ConfirmContext';
 import { api } from '../services/api';
 
 const PREFERENCE_FIELDS = [
@@ -76,6 +77,7 @@ function formatDateTime(value) {
 }
 
 const EmailNotificacoesCard = () => {
+  const { confirm } = useConfirm();
   const [config, setConfig] = useState(null);
   const [form, setForm] = useState(EMPTY_FORM);
   const [loading, setLoading] = useState(true);
@@ -159,7 +161,12 @@ const EmailNotificacoesCard = () => {
   };
 
   const disable = async () => {
-    if (!window.confirm('Desativar as notificações por e-mail? Os alertas continuam aparecendo no painel.')) return;
+    const ok = await confirm({
+      title: 'Desativar notificações por e-mail',
+      message: 'Desativar as notificações por e-mail? Os alertas continuam aparecendo no painel.',
+      confirmLabel: 'Desativar',
+    });
+    if (!ok) return;
     setSaving(true);
     try {
       const data = await invoke('disable');
@@ -228,6 +235,7 @@ const EmailNotificacoesCard = () => {
             <input
               type="email"
               required={enabled}
+              maxLength={254}
               value={form.fromEmail}
               onChange={(event) => setForm({ ...form, fromEmail: event.target.value })}
               placeholder="avisos@seudominio.com"

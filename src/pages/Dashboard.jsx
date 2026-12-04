@@ -260,6 +260,15 @@ const Dashboard = () => {
     loading: true,
   });
 
+  const [onboarding, setOnboarding] = useState(null);
+  const [onboardingDismissed, setOnboardingDismissed] = useState(() => {
+    try {
+      return localStorage.getItem(`sga_onboarding_dismissed_${profile?.id || ''}`) === '1';
+    } catch {
+      return false;
+    }
+  });
+
   const [queue, setQueue] = useState({ items: [], total: 0, statusCounts: { atrasado: 0, pendente: 0 } });
   const [queueLoading, setQueueLoading] = useState(true);
   const [queueError, setQueueError] = useState('');
@@ -280,6 +289,7 @@ const Dashboard = () => {
       const stats = await cobrancasService.getDashboardOperationalStats();
       if (stats?.fleetStats) setFleetStats(stats.fleetStats);
       if (stats?.candidateStats) setCandidateStats(stats.candidateStats);
+      if (stats?.onboarding) setOnboarding(stats.onboarding);
     } catch (err) {
       console.warn('Erro ao carregar métricas operacionais:', err);
     }
@@ -413,6 +423,52 @@ const Dashboard = () => {
   const statusCounts = queue.statusCounts || { atrasado: 0, pendente: 0 };
   const paymentRate = summary?.adimplencia_mes == null ? null : Number(summary.adimplencia_mes);
 
+  const onboardingSteps = useMemo(() => {
+    if (!onboarding) return [];
+    return [
+      {
+        id: 'mp',
+        done: Boolean(onboarding.hasMpToken),
+        label: 'Configurar token do Mercado Pago',
+        to: '/configuracoes',
+      },
+      {
+        id: 'wa',
+        done: Boolean(onboarding.hasWhatsapp),
+        label: 'Conectar WhatsApp (Meta ou Zernio)',
+        to: '/configuracoes',
+      },
+      {
+        id: 'customer',
+        done: Boolean(onboarding.hasCustomer),
+        label: `Cadastrar 1º ${labels.customerSingular.toLowerCase()}`,
+        to: '/locatarios',
+      },
+      {
+        id: 'contract',
+        done: Boolean(onboarding.hasContract),
+        label: 'Criar 1º contrato recorrente',
+        to: '/contratos',
+      },
+    ];
+  }, [onboarding, labels.customerSingular]);
+
+  const onboardingCompleted = onboardingSteps.filter((s) => s.done).length;
+  const showOnboarding =
+    Boolean(onboarding) &&
+    !onboardingDismissed &&
+    onboardingSteps.length > 0 &&
+    onboardingCompleted < onboardingSteps.length;
+
+  const dismissOnboarding = () => {
+    setOnboardingDismissed(true);
+    try {
+      localStorage.setItem(`sga_onboarding_dismissed_${profile?.id || ''}`, '1');
+    } catch {
+      // Ignora erro de storage
+    }
+  };
+
   useEffect(() => {
     if (queue.total > 0 && currentPage > totalPages) setCurrentPage(totalPages);
   }, [queue.total, currentPage, totalPages]);
@@ -437,6 +493,52 @@ const Dashboard = () => {
           </button>
         }
       />
+
+      {/* 1. CHECKLIST DE PRIMEIROS PASSOS (NOVAS CONTAS) */}
+      {showOnboarding && (
+        <section className="rounded-[18px] border border-blue-200 bg-white p-4 sm:p-5">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="inline-flex items-center rounded-full bg-blue-50 px-2.5 py-0.5 text-xs font-semibold text-[#0066cc]">
+                  Primeiros passos ({onboardingCompleted}/{onboardingSteps.length})
+                </span>
+                <h3 className="text-sm font-semibold text-[#1d1d1f]">Ative sua operação automática</h3>
+              </div>
+              <p className="mt-1 text-xs text-[#66666a]">
+                Complete estas etapas para gerar cobranças PIX e enviar lembretes automáticos no WhatsApp.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={dismissOnboarding}
+              className="self-start text-xs font-medium text-[#7a7a7a] hover:text-[#1d1d1f]"
+            >
+              Ocultar guia
+            </button>
+          </div>
+          <div className="mt-4 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+            {onboardingSteps.map((step) => (
+              <Link
+                key={step.id}
+                to={step.to}
+                className={`flex items-center gap-2.5 rounded-xl border px-3.5 py-3 text-xs font-medium transition ${
+                  step.done
+                    ? 'border-emerald-200 bg-emerald-50/70 text-emerald-800'
+                    : 'border-black/10 bg-[#fafafc] text-[#1d1d1f] hover:border-[#0066cc]/40 hover:bg-blue-50/40'
+                }`}
+              >
+                {step.done ? (
+                  <CheckCircle2 size={16} className="shrink-0 text-emerald-600" />
+                ) : (
+                  <ArrowUpRight size={16} className="shrink-0 text-[#0066cc]" />
+                )}
+                <span className={step.done ? 'line-through opacity-80' : ''}>{step.label}</span>
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* 1. BARRA DE ATALHOS RÁPIDOS OPERACIONAIS */}
       <section className="rounded-[18px] border border-black/10 bg-white p-4 sm:p-5 shadow-none">

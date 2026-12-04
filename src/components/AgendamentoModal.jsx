@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../services/api';
+import { useConfirm } from '../contexts/ConfirmContext';
 import { agendamentosService } from '../services/agendamentos';
 import { locatariosService } from '../services/locatarios';
 import { toast } from 'react-toastify';
@@ -57,6 +58,7 @@ function getDefaultDate() {
 }
 
 const AgendamentoModal = ({ isOpen, onClose, template, locatario: initialLocatario, usuario, mode = 'locatario' }) => {
+  const { confirm } = useConfirm();
   const [locatarios, setLocatarios] = useState([]);
   const [allTemplates, setAllTemplates] = useState([]);
   const [searchTerm, setSearchTerm] = useState('');
@@ -251,7 +253,12 @@ const AgendamentoModal = ({ isOpen, onClose, template, locatario: initialLocatar
   };
 
   const handleDelete = async (id) => {
-    if (!window.confirm('Excluir este agendamento?')) return;
+    const ok = await confirm({
+      title: 'Excluir agendamento',
+      message: 'Excluir este agendamento?',
+      confirmLabel: 'Excluir',
+    });
+    if (!ok) return;
     setBusyScheduleId(id);
     try {
       await agendamentosService.remove(id);

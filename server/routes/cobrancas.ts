@@ -16,11 +16,14 @@ router.use(requireAuth);
 const createChargeSchema = z.object({
   id_contrato: z.string().trim().optional().nullable(),
   id_locatario: z.string().trim().optional().nullable(),
-  valor: z.coerce.number().positive('O valor da cobrança deve ser maior que zero.'),
+  valor: z.coerce
+    .number()
+    .positive('O valor da cobrança deve ser maior que zero.')
+    .max(1000000, 'O valor máximo permitido é R$ 1.000.000,00.'),
   data_vencimento: z.string().trim().min(1, 'Data de vencimento é obrigatória.'),
-  ciclo_cobranca: z.string().trim().optional().nullable(),
+  ciclo_cobranca: z.string().trim().max(40, 'Ciclo de cobrança inválido.').optional().nullable(),
   status: z.enum(['pendente', 'pago', 'atrasado', 'cancelado']).default('pendente'),
-  categoria: z.string().trim().optional().nullable(),
+  categoria: z.string().trim().max(60, 'Categoria deve ter no máximo 60 caracteres.').optional().nullable(),
   tipo: z.enum(['receita', 'despesa']).default('receita'),
   data_pagamento: z.string().trim().optional().nullable(),
 });

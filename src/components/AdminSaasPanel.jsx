@@ -14,6 +14,8 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { assinaturaService } from '../services/assinatura';
+import { FIELD_LIMITS, adminPlanSchema, validateWithZod } from '../utils/formSchemas';
+import { CharCounter } from './ui/Input';
 
 const formatBrl = (value) =>
   new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(Number(value || 0));
@@ -103,6 +105,18 @@ export default function AdminSaasPanel() {
 
   const handleSavePlan = async (e) => {
     e.preventDefault();
+    const check = validateWithZod(adminPlanSchema, {
+      nome: planForm.nome,
+      descricao: planForm.descricao || null,
+      valor_mensal: planForm.valor_mensal,
+      dias_trial: planForm.dias_trial,
+      dias_aviso: planForm.dias_aviso,
+      ativo: Boolean(planForm.ativo),
+    });
+    if (!check.success) {
+      toast.error(check.firstError);
+      return;
+    }
     setSavingPlan(true);
     try {
       await assinaturaService.updateAdminPlan({
@@ -274,6 +288,8 @@ export default function AdminSaasPanel() {
             <input
               type="text"
               required
+              minLength={2}
+              maxLength={FIELD_LIMITS.planoNome}
               className="w-full rounded-lg border border-slate-600 bg-input px-3 py-2 text-sm text-white outline-none focus:border-accent"
               value={planForm.nome}
               onChange={(e) => setPlanForm({ ...planForm, nome: e.target.value })}
@@ -281,9 +297,13 @@ export default function AdminSaasPanel() {
           </div>
 
           <div>
-            <label className="mb-1 block text-xs text-slate-500">Descrição exibida no cadastro</label>
+            <div className="mb-1 flex items-center justify-between">
+              <label className="block text-xs text-slate-500">Descrição exibida no cadastro</label>
+              <CharCounter value={planForm.descricao} max={FIELD_LIMITS.planoDescricao} />
+            </div>
             <textarea
               rows={2}
+              maxLength={FIELD_LIMITS.planoDescricao}
               className="w-full rounded-lg border border-slate-600 bg-input px-3 py-2 text-sm text-white outline-none focus:border-accent"
               value={planForm.descricao}
               onChange={(e) => setPlanForm({ ...planForm, descricao: e.target.value })}

@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { assinaturaService } from '../services/assinatura';
+import { FIELD_LIMITS, publicSignupSchema, validateWithZod } from '../utils/formSchemas';
 import { formatWhatsAppToAPI } from '../utils/formatters';
 import { getSegmentPresetList } from '../utils/segmentConfig';
 
@@ -31,6 +32,7 @@ export default function Cadastro() {
   const [mpConfigured, setMpConfigured] = useState(false);
   const [loadingPlan, setLoadingPlan] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState({});
 
   const [form, setForm] = useState({
     nome_completo: '',
@@ -70,18 +72,16 @@ export default function Cadastro() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (form.password.length < 6) {
-      toast.error('A senha deve ter pelo menos 6 caracteres.');
-      return;
-    }
-    if (form.password !== form.confirm_password) {
-      toast.error('A confirmação da senha não confere.');
-      return;
-    }
+    setFieldErrors({});
 
     const whatsappDigits = formatWhatsAppToAPI(form.whatsapp);
-    if (whatsappDigits.length < 12) {
-      toast.error('Informe um WhatsApp válido com DDD.');
+    const check = validateWithZod(publicSignupSchema, {
+      ...form,
+      whatsapp: whatsappDigits,
+    });
+    if (!check.success) {
+      setFieldErrors(check.fieldErrors);
+      toast.error(check.firstError);
       return;
     }
 
@@ -237,12 +237,15 @@ export default function Cadastro() {
                       id="cad-nome"
                       type="text"
                       required
+                      minLength={2}
+                      maxLength={FIELD_LIMITS.nomeCompleto}
                       placeholder="Ex: João da Silva"
-                      className="min-h-11 w-full rounded-lg border border-[#e0e0e0] bg-white py-2.5 pl-10 pr-3 text-sm outline-none focus:border-[#0066cc] focus:ring-2 focus:ring-[#0066cc]/15"
+                      className={`min-h-11 w-full rounded-lg border bg-white py-2.5 pl-10 pr-3 text-sm outline-none focus:border-[#0066cc] focus:ring-2 focus:ring-[#0066cc]/15 ${fieldErrors.nome_completo ? 'border-red-500' : 'border-[#e0e0e0]'}`}
                       value={form.nome_completo}
                       onChange={(e) => setForm({ ...form, nome_completo: e.target.value })}
                     />
                   </div>
+                  {fieldErrors.nome_completo && <p className="mt-1 text-xs font-medium text-red-700">{fieldErrors.nome_completo}</p>}
                 </div>
 
                 <div>
@@ -254,12 +257,14 @@ export default function Cadastro() {
                     <input
                       id="cad-empresa"
                       type="text"
+                      maxLength={FIELD_LIMITS.empresaNome}
                       placeholder="Ex: Locadora Prime"
-                      className="min-h-11 w-full rounded-lg border border-[#e0e0e0] bg-white py-2.5 pl-10 pr-3 text-sm outline-none focus:border-[#0066cc] focus:ring-2 focus:ring-[#0066cc]/15"
+                      className={`min-h-11 w-full rounded-lg border bg-white py-2.5 pl-10 pr-3 text-sm outline-none focus:border-[#0066cc] focus:ring-2 focus:ring-[#0066cc]/15 ${fieldErrors.empresa_nome ? 'border-red-500' : 'border-[#e0e0e0]'}`}
                       value={form.empresa_nome}
                       onChange={(e) => setForm({ ...form, empresa_nome: e.target.value })}
                     />
                   </div>
+                  {fieldErrors.empresa_nome && <p className="mt-1 text-xs font-medium text-red-700">{fieldErrors.empresa_nome}</p>}
                 </div>
               </div>
 
@@ -274,13 +279,15 @@ export default function Cadastro() {
                       id="cad-email"
                       type="email"
                       required
+                      maxLength={FIELD_LIMITS.email}
                       autoComplete="email"
                       placeholder="voce@empresa.com"
-                      className="min-h-11 w-full rounded-lg border border-[#e0e0e0] bg-white py-2.5 pl-10 pr-3 text-sm outline-none focus:border-[#0066cc] focus:ring-2 focus:ring-[#0066cc]/15"
+                      className={`min-h-11 w-full rounded-lg border bg-white py-2.5 pl-10 pr-3 text-sm outline-none focus:border-[#0066cc] focus:ring-2 focus:ring-[#0066cc]/15 ${fieldErrors.email ? 'border-red-500' : 'border-[#e0e0e0]'}`}
                       value={form.email}
                       onChange={(e) => setForm({ ...form, email: e.target.value })}
                     />
                   </div>
+                  {fieldErrors.email && <p className="mt-1 text-xs font-medium text-red-700">{fieldErrors.email}</p>}
                 </div>
 
                 <div>
@@ -293,12 +300,14 @@ export default function Cadastro() {
                       id="cad-whatsapp"
                       type="tel"
                       required
+                      maxLength={FIELD_LIMITS.whatsappMasked}
                       placeholder="(11) 99999-9999"
-                      className="min-h-11 w-full rounded-lg border border-[#e0e0e0] bg-white py-2.5 pl-10 pr-3 text-sm outline-none focus:border-[#0066cc] focus:ring-2 focus:ring-[#0066cc]/15"
+                      className={`min-h-11 w-full rounded-lg border bg-white py-2.5 pl-10 pr-3 text-sm outline-none focus:border-[#0066cc] focus:ring-2 focus:ring-[#0066cc]/15 ${fieldErrors.whatsapp ? 'border-red-500' : 'border-[#e0e0e0]'}`}
                       value={form.whatsapp}
                       onChange={(e) => setForm({ ...form, whatsapp: e.target.value })}
                     />
                   </div>
+                  {fieldErrors.whatsapp && <p className="mt-1 text-xs font-medium text-red-700">{fieldErrors.whatsapp}</p>}
                 </div>
               </div>
 
@@ -331,13 +340,16 @@ export default function Cadastro() {
                       id="cad-senha"
                       type="password"
                       required
+                      minLength={FIELD_LIMITS.passwordMin}
+                      maxLength={FIELD_LIMITS.passwordMax}
                       autoComplete="new-password"
                       placeholder="••••••"
-                      className="min-h-11 w-full rounded-lg border border-[#e0e0e0] bg-white py-2.5 pl-10 pr-3 text-sm outline-none focus:border-[#0066cc] focus:ring-2 focus:ring-[#0066cc]/15"
+                      className={`min-h-11 w-full rounded-lg border bg-white py-2.5 pl-10 pr-3 text-sm outline-none focus:border-[#0066cc] focus:ring-2 focus:ring-[#0066cc]/15 ${fieldErrors.password ? 'border-red-500' : 'border-[#e0e0e0]'}`}
                       value={form.password}
                       onChange={(e) => setForm({ ...form, password: e.target.value })}
                     />
                   </div>
+                  {fieldErrors.password && <p className="mt-1 text-xs font-medium text-red-700">{fieldErrors.password}</p>}
                 </div>
 
                 <div>
@@ -350,13 +362,16 @@ export default function Cadastro() {
                       id="cad-confirmar"
                       type="password"
                       required
+                      minLength={FIELD_LIMITS.passwordMin}
+                      maxLength={FIELD_LIMITS.passwordMax}
                       autoComplete="new-password"
                       placeholder="••••••"
-                      className="min-h-11 w-full rounded-lg border border-[#e0e0e0] bg-white py-2.5 pl-10 pr-3 text-sm outline-none focus:border-[#0066cc] focus:ring-2 focus:ring-[#0066cc]/15"
+                      className={`min-h-11 w-full rounded-lg border bg-white py-2.5 pl-10 pr-3 text-sm outline-none focus:border-[#0066cc] focus:ring-2 focus:ring-[#0066cc]/15 ${fieldErrors.confirm_password ? 'border-red-500' : 'border-[#e0e0e0]'}`}
                       value={form.confirm_password}
                       onChange={(e) => setForm({ ...form, confirm_password: e.target.value })}
                     />
                   </div>
+                  {fieldErrors.confirm_password && <p className="mt-1 text-xs font-medium text-red-700">{fieldErrors.confirm_password}</p>}
                 </div>
               </div>
 

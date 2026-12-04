@@ -2,6 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { toast } from 'react-toastify';
 import { CreditCard, Loader2, X } from 'lucide-react';
 import { assinaturaService } from '../services/assinatura';
+import { FIELD_LIMITS, adminSubscriptionSchema, validateWithZod } from '../utils/formSchemas';
+import { CharCounter } from './ui/Input';
 
 const STATUS_OPTIONS = [
   { value: 'ativa', label: 'Ativa' },
@@ -43,16 +45,23 @@ export default function AdminSubscriptionModal({ isOpen, onClose, onSuccess, use
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    const payload = {
+      status: form.status,
+      proximo_vencimento: form.proximo_vencimento,
+      observacoes: form.observacoes.trim() || null,
+    };
+    if (form.valor_mensal !== '' && Number(form.valor_mensal) >= 0) {
+      payload.valor_mensal = Number(form.valor_mensal);
+    }
+
+    const check = validateWithZod(adminSubscriptionSchema, payload);
+    if (!check.success) {
+      toast.error(check.firstError);
+      return;
+    }
+
     setSaving(true);
     try {
-      const payload = {
-        status: form.status,
-        proximo_vencimento: form.proximo_vencimento,
-        observacoes: form.observacoes.trim() || null,
-      };
-      if (form.valor_mensal !== '' && Number(form.valor_mensal) >= 0) {
-        payload.valor_mensal = Number(form.valor_mensal);
-      }
 
       await assinaturaService.updateAdminUserSubscription(user.id, payload);
       toast.success('Assinatura atualizada!');
@@ -124,9 +133,13 @@ export default function AdminSubscriptionModal({ isOpen, onClose, onSuccess, use
           </div>
 
           <div>
-            <label className="mb-1 block text-xs text-slate-500">Observações internas</label>
+            <div className="mb-1 flex items-center justify-between">
+              <label className="block text-xs text-slate-500">Observações internas</label>
+              <CharCounter value={form.observacoes} max={FIELD_LIMITS.assinaturaObservacoes} />
+            </div>
             <textarea
               rows={2}
+              maxLength={FIELD_LIMITS.assinaturaObservacoes}
               className="w-full rounded-lg border border-slate-600 bg-input px-3 py-2 text-sm text-white outline-none focus:border-accent"
               value={form.observacoes}
               onChange={(e) => setForm({ ...form, observacoes: e.target.value })}

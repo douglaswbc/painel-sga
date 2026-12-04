@@ -4,6 +4,13 @@ import { toast } from 'react-toastify';
 import { useAuth } from '../contexts/AuthContext';
 import { api } from '../services/api';
 import { getSegmentPresetList } from '../utils/segmentConfig';
+import {
+  FIELD_LIMITS,
+  accountProfileSchema,
+  changePasswordSchema,
+  validateWithZod,
+} from '../utils/formSchemas';
+import { CharCounter } from '../components/ui/Input';
 import ZernioIntegrationCard from '../components/ZernioIntegrationCard';
 import MetaIntegrationCard from '../components/MetaIntegrationCard';
 import EmailNotificacoesCard from '../components/EmailNotificacoesCard';
@@ -116,6 +123,16 @@ export default function Configuracoes() {
 
   const save = async (event) => {
     event.preventDefault();
+    const check = validateWithZod(accountProfileSchema, {
+      nome_completo: formData.nome_completo,
+      whatsapp: formData.whatsapp,
+      empresa_nome: formData.empresa_nome,
+      segmento_config: formData.segmento === 'personalizado' ? formData.segmento_config : null,
+    });
+    if (!check.success) {
+      toast.error(check.firstError);
+      return;
+    }
     setSaving(true);
     try {
       await api.put('/account/profile', {
@@ -149,12 +166,9 @@ export default function Configuracoes() {
 
   const handlePasswordChange = async (event) => {
     event.preventDefault();
-    if (passwordForm.new_password.length < 6) {
-      toast.error('A nova senha deve ter pelo menos 6 caracteres.');
-      return;
-    }
-    if (passwordForm.new_password !== passwordForm.confirm_password) {
-      toast.error('A confirmação da nova senha não confere.');
+    const check = validateWithZod(changePasswordSchema, passwordForm);
+    if (!check.success) {
+      toast.error(check.firstError);
       return;
     }
     setSavingPassword(true);
@@ -218,9 +232,9 @@ export default function Configuracoes() {
             <section>
               <h2 className="mb-4 flex items-center gap-2 text-sm font-bold uppercase tracking-widest text-slate-400"><User size={16} /> Perfil e pagamentos</h2>
               <div className="grid gap-4 sm:grid-cols-2">
-                <label className="text-xs text-slate-500">Nome completo<input className="mt-1 w-full rounded-lg border border-slate-600 bg-input px-4 py-2 text-sm text-white outline-none focus:border-accent" value={formData.nome_completo} onChange={(event) => setFormData({ ...formData, nome_completo: event.target.value })} /></label>
-                <label className="text-xs text-slate-500">WhatsApp de contato<input className="mt-1 w-full rounded-lg border border-slate-600 bg-input px-4 py-2 text-sm text-white outline-none focus:border-accent" value={formData.whatsapp} onChange={(event) => setFormData({ ...formData, whatsapp: event.target.value })} /></label>
-                <label className="text-xs text-slate-500 sm:col-span-2">Nome da empresa / negócio<input className="mt-1 w-full rounded-lg border border-slate-600 bg-input px-4 py-2 text-sm text-white outline-none focus:border-accent" placeholder="Ex: Locadora Prime, Espaço Central, Studio XP" value={formData.empresa_nome} onChange={(event) => setFormData({ ...formData, empresa_nome: event.target.value })} /></label>
+                <label className="text-xs text-slate-500">Nome completo<input maxLength={FIELD_LIMITS.nomeCompleto} className="mt-1 w-full rounded-lg border border-slate-600 bg-input px-4 py-2 text-sm text-white outline-none focus:border-accent" value={formData.nome_completo} onChange={(event) => setFormData({ ...formData, nome_completo: event.target.value })} /></label>
+                <label className="text-xs text-slate-500">WhatsApp de contato<input maxLength={FIELD_LIMITS.whatsapp} className="mt-1 w-full rounded-lg border border-slate-600 bg-input px-4 py-2 text-sm text-white outline-none focus:border-accent" value={formData.whatsapp} onChange={(event) => setFormData({ ...formData, whatsapp: event.target.value })} /></label>
+                <label className="text-xs text-slate-500 sm:col-span-2">Nome da empresa / negócio<input maxLength={FIELD_LIMITS.empresaNome} className="mt-1 w-full rounded-lg border border-slate-600 bg-input px-4 py-2 text-sm text-white outline-none focus:border-accent" placeholder="Ex: Locadora Prime, Espaço Central, Studio XP" value={formData.empresa_nome} onChange={(event) => setFormData({ ...formData, empresa_nome: event.target.value })} /></label>
               </div>
               {isLandlord && (
                 <div className="mt-6 border-t border-slate-700/60 pt-6 space-y-4">
@@ -249,8 +263,12 @@ export default function Configuracoes() {
                   {formData.segmento === 'personalizado' && (
                     <div className="grid gap-3 rounded-xl border border-slate-700 bg-slate-900/40 p-4 sm:grid-cols-2">
                       <label className="text-xs text-slate-400">
-                        Cliente (singular)
+                        <span className="flex items-center justify-between gap-2">
+                          <span>Cliente (singular)</span>
+                          <CharCounter value={formData.segmento_config.customerSingular} max={FIELD_LIMITS.segmentoLabel} />
+                        </span>
                         <input
+                          maxLength={FIELD_LIMITS.segmentoLabel}
                           className="mt-1 w-full rounded-lg border border-slate-600 bg-input px-3 py-2 text-sm text-white outline-none focus:border-accent"
                           placeholder="Ex: Aluno, Hóspede, Inquilino"
                           value={formData.segmento_config.customerSingular}
@@ -258,8 +276,12 @@ export default function Configuracoes() {
                         />
                       </label>
                       <label className="text-xs text-slate-400">
-                        Clientes (plural)
+                        <span className="flex items-center justify-between gap-2">
+                          <span>Clientes (plural)</span>
+                          <CharCounter value={formData.segmento_config.customerPlural} max={FIELD_LIMITS.segmentoLabel} />
+                        </span>
                         <input
+                          maxLength={FIELD_LIMITS.segmentoLabel}
                           className="mt-1 w-full rounded-lg border border-slate-600 bg-input px-3 py-2 text-sm text-white outline-none focus:border-accent"
                           placeholder="Ex: Alunos, Hóspedes, Inquilinos"
                           value={formData.segmento_config.customerPlural}
@@ -267,8 +289,12 @@ export default function Configuracoes() {
                         />
                       </label>
                       <label className="text-xs text-slate-400">
-                        Item / Ativo (singular)
+                        <span className="flex items-center justify-between gap-2">
+                          <span>Item / Ativo (singular)</span>
+                          <CharCounter value={formData.segmento_config.itemSingular} max={FIELD_LIMITS.segmentoLabel} />
+                        </span>
                         <input
+                          maxLength={FIELD_LIMITS.segmentoLabel}
                           className="mt-1 w-full rounded-lg border border-slate-600 bg-input px-3 py-2 text-sm text-white outline-none focus:border-accent"
                           placeholder="Ex: Sala, Equipamento, Quarto"
                           value={formData.segmento_config.itemSingular}
@@ -276,8 +302,12 @@ export default function Configuracoes() {
                         />
                       </label>
                       <label className="text-xs text-slate-400">
-                        Itens / Ativos (plural)
+                        <span className="flex items-center justify-between gap-2">
+                          <span>Itens / Ativos (plural)</span>
+                          <CharCounter value={formData.segmento_config.itemPlural} max={FIELD_LIMITS.segmentoLabel} />
+                        </span>
                         <input
+                          maxLength={FIELD_LIMITS.segmentoLabel}
                           className="mt-1 w-full rounded-lg border border-slate-600 bg-input px-3 py-2 text-sm text-white outline-none focus:border-accent"
                           placeholder="Ex: Salas, Equipamentos, Quartos"
                           value={formData.segmento_config.itemPlural}
@@ -285,8 +315,12 @@ export default function Configuracoes() {
                         />
                       </label>
                       <label className="text-xs text-slate-400">
-                        Rótulo do código / identificador
+                        <span className="flex items-center justify-between gap-2">
+                          <span>Rótulo do código / identificador</span>
+                          <CharCounter value={formData.segmento_config.itemCodeLabel} max={FIELD_LIMITS.segmentoLabel} />
+                        </span>
                         <input
+                          maxLength={FIELD_LIMITS.segmentoLabel}
                           className="mt-1 w-full rounded-lg border border-slate-600 bg-input px-3 py-2 text-sm text-white outline-none focus:border-accent"
                           placeholder="Ex: Nº Série, Unidade, Código"
                           value={formData.segmento_config.itemCodeLabel}
@@ -294,8 +328,12 @@ export default function Configuracoes() {
                         />
                       </label>
                       <label className="text-xs text-slate-400">
-                        Rótulo do nome principal
+                        <span className="flex items-center justify-between gap-2">
+                          <span>Rótulo do nome principal</span>
+                          <CharCounter value={formData.segmento_config.itemNameLabel} max={FIELD_LIMITS.segmentoLabel} />
+                        </span>
                         <input
+                          maxLength={FIELD_LIMITS.segmentoLabel}
                           className="mt-1 w-full rounded-lg border border-slate-600 bg-input px-3 py-2 text-sm text-white outline-none focus:border-accent"
                           placeholder="Ex: Título, Modelo, Descrição"
                           value={formData.segmento_config.itemNameLabel}
@@ -397,6 +435,7 @@ export default function Configuracoes() {
                   <input
                     type="password"
                     required
+                    maxLength={FIELD_LIMITS.passwordMax}
                     autoComplete="current-password"
                     value={passwordForm.current_password}
                     onChange={(event) => setPasswordForm({ ...passwordForm, current_password: event.target.value })}
@@ -408,7 +447,8 @@ export default function Configuracoes() {
                   <input
                     type="password"
                     required
-                    minLength={6}
+                    minLength={FIELD_LIMITS.passwordMin}
+                    maxLength={FIELD_LIMITS.passwordMax}
                     autoComplete="new-password"
                     value={passwordForm.new_password}
                     onChange={(event) => setPasswordForm({ ...passwordForm, new_password: event.target.value })}
@@ -420,7 +460,8 @@ export default function Configuracoes() {
                   <input
                     type="password"
                     required
-                    minLength={6}
+                    minLength={FIELD_LIMITS.passwordMin}
+                    maxLength={FIELD_LIMITS.passwordMax}
                     autoComplete="new-password"
                     value={passwordForm.confirm_password}
                     onChange={(event) => setPasswordForm({ ...passwordForm, confirm_password: event.target.value })}

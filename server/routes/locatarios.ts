@@ -9,17 +9,25 @@ const router = Router();
 router.use(requireAuth);
 
 const tenantSchema = z.object({
-  nome_completo: z.string().trim().min(1, 'Nome completo é obrigatório.'),
-  whatsapp: z.string().trim().min(8, 'WhatsApp inválido.'),
-  email: z.string().trim().optional().nullable(),
-  documento: z.string().trim().optional().nullable(),
-  cpf: z.string().trim().optional().nullable(),
-  cep: z.string().trim().optional().nullable(),
-  rua: z.string().trim().optional().nullable(),
-  numero: z.string().trim().optional().nullable(),
-  bairro: z.string().trim().optional().nullable(),
-  cidade: z.string().trim().optional().nullable(),
-  estado: z.string().trim().max(2).optional().nullable(),
+  nome_completo: z
+    .string()
+    .trim()
+    .min(1, 'Nome completo é obrigatório.')
+    .max(160, 'Nome completo deve ter no máximo 160 caracteres.'),
+  whatsapp: z
+    .string()
+    .trim()
+    .min(8, 'WhatsApp inválido.')
+    .max(30, 'WhatsApp deve ter no máximo 30 caracteres.'),
+  email: z.string().trim().max(200, 'E-mail deve ter no máximo 200 caracteres.').optional().nullable(),
+  documento: z.string().trim().max(20, 'Tipo de documento inválido.').optional().nullable(),
+  cpf: z.string().trim().max(20, 'Documento deve ter no máximo 20 caracteres.').optional().nullable(),
+  cep: z.string().trim().max(10, 'CEP deve ter no máximo 10 caracteres.').optional().nullable(),
+  rua: z.string().trim().max(160, 'Logradouro deve ter no máximo 160 caracteres.').optional().nullable(),
+  numero: z.string().trim().max(20, 'Número deve ter no máximo 20 caracteres.').optional().nullable(),
+  bairro: z.string().trim().max(100, 'Bairro deve ter no máximo 100 caracteres.').optional().nullable(),
+  cidade: z.string().trim().max(100, 'Cidade deve ter no máximo 100 caracteres.').optional().nullable(),
+  estado: z.string().trim().max(2, 'UF deve ter no máximo 2 caracteres.').optional().nullable(),
   ativo: z.boolean().optional(),
 });
 

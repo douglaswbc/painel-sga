@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AlertOctagon, AlertTriangle, CheckCircle2, Info, Loader2, PauseCircle } from 'lucide-react';
 import { useMetaAlerts } from '../hooks/useMetaAlerts';
+import { useConfirm } from '../contexts/ConfirmContext';
 
 const TONES = {
   critical: {
@@ -43,6 +44,7 @@ const isExternal = (url) => /^https?:\/\//i.test(String(url || ''));
  */
 export default function MetaAlertBanner({ enabled = true, className = '' }) {
   const navigate = useNavigate();
+  const { confirm: askConfirm, alert: showAlert } = useConfirm();
   const { alerts, loading, clearAlert } = useMetaAlerts(enabled);
   const [busyType, setBusyType] = useState(null);
   const [hidden, setHidden] = useState([]);
@@ -56,13 +58,19 @@ export default function MetaAlertBanner({ enabled = true, className = '' }) {
     const question = alert.bloqueante
       ? 'Confirmar que o problema na Meta foi regularizado? Os lembretes automáticos serão retomados.'
       : 'Marcar este aviso como resolvido? Ele volta a aparecer se a Meta repetir o erro.';
-    if (!window.confirm(question)) return;
+    const ok = await askConfirm({
+      title: 'Confirmar regularização',
+      message: question,
+      confirmLabel: 'Confirmar',
+      tone: 'primary',
+    });
+    if (!ok) return;
     setBusyType(alert.tipo);
     try {
       await clearAlert(alert.tipo);
       setHidden((current) => [...current, alert.tipo]);
     } catch (error) {
-      window.alert(error.message);
+      await showAlert({ title: 'Não foi possível concluir', message: error.message, tone: 'danger' });
     } finally {
       setBusyType(null);
     }

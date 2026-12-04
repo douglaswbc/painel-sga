@@ -19,7 +19,7 @@ export default function BottomNav({ onOpenMenu, onOpenQuickActions, counts }) {
   const atrasadas = counts?.cobrancasAtrasadas || 0;
 
   return (
-    <nav className="fixed bottom-0 left-0 right-0 z-40 flex h-16 items-center justify-around border-t border-black/10 bg-white/95 px-2 backdrop-blur-xl md:hidden safe-area-pb">
+    <nav className="fixed bottom-0 left-0 right-0 z-40 flex min-h-16 items-center justify-around border-t border-black/10 bg-white/95 px-2 pt-1.5 backdrop-blur-xl md:hidden safe-area-pb">
       {/* 1. Dashboard */}
       <NavLink
         to="/dashboard"

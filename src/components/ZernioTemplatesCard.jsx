@@ -5,6 +5,7 @@ import {
   Send, Smartphone, Trash2, X,
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
+import { useConfirm } from '../contexts/ConfirmContext';
 import { api } from '../services/api';
 
 const statusStyles = {
@@ -570,6 +571,7 @@ function TemplateForm({ busy, storageKey, initialDraft: providedDraft, editing =
 
 const ZernioTemplatesCard = () => {
   const { profile } = useAuth();
+  const { confirm } = useConfirm();
   const [templates, setTemplates] = useState([]);
   const [channel, setChannel] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -673,9 +675,11 @@ const ZernioTemplatesCard = () => {
   };
 
   const deleteTemplate = async (template) => {
-    const confirmed = window.confirm(
-      `Excluir o template "${template.name}" (${template.language})?\n\nO template será removido da Meta e não poderá mais ser usado. O histórico de envios é preservado.`,
-    );
+    const confirmed = await confirm({
+      title: 'Excluir template da Meta',
+      message: `Excluir o template "${template.name}" (${template.language})?\n\nO template será removido da Meta e não poderá mais ser usado. O histórico de envios é preservado.`,
+      confirmLabel: 'Excluir template',
+    });
     if (!confirmed) return;
     setBusy(true);
     setErrorMessage('');

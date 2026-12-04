@@ -192,7 +192,11 @@
 .sga-app [class*="bg-blue-"].text-white,
 .sga-app [class*="bg-emerald-600"].text-white,
 .sga-app [class*="bg-red-600"].text-white,
-.sga-app [class*="bg-sky-600"].text-white {
+.sga-app [class*="bg-sky-600"].text-white,
+.sga-app [class*="bg-amber-600"].text-white,
+.sga-app [class*="bg-amber-700"].text-white,
+.sga-app [class*="bg-[#0066cc]"].text-white,
+.sga-app .bg-accent.text-white {
   color: #ffffff;
 }
 
@@ -200,8 +204,16 @@
 .sga-app [class*="bg-blue-"] .text-white,
 .sga-app [class*="bg-emerald-600"] .text-white,
 .sga-app [class*="bg-red-600"] .text-white,
-.sga-app [class*="bg-sky-600"] .text-white {
+.sga-app [class*="bg-sky-600"] .text-white,
+.sga-app [class*="bg-amber-600"] .text-white,
+.sga-app [class*="bg-amber-700"] .text-white,
+.sga-app [class*="bg-[#0066cc]"] .text-white,
+.sga-app .bg-accent .text-white {
   color: #ffffff;
+}
+
+.safe-area-pb {
+  padding-bottom: max(0.25rem, env(safe-area-inset-bottom));
 }
 
 .sga-app .apple-dark-sidebar {

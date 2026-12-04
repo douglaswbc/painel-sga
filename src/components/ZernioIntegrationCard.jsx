@@ -1,8 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { CheckCircle2, Loader2, MessageCircle, RefreshCw, ShieldCheck, Trash2, XCircle } from 'lucide-react';
 import { api } from '../services/api';
+import { useConfirm } from '../contexts/ConfirmContext';
 
 const ZernioIntegrationCard = () => {
+  const { confirm } = useConfirm();
   const [integration, setIntegration] = useState(null);
   const [apiKey, setApiKey] = useState('');
   const [profiles, setProfiles] = useState([]);
@@ -125,7 +127,12 @@ const ZernioIntegrationCard = () => {
   };
 
   const removeKey = async () => {
-    if (!window.confirm('Remover a chave Zernio e o canal associado a este locador?')) return;
+    const ok = await confirm({
+      title: 'Remover chave Zernio',
+      message: 'Remover a chave Zernio e o canal associado a este locador?',
+      confirmLabel: 'Remover',
+    });
+    if (!ok) return;
     setBusy(true);
     setErrorMessage('');
     setNotice('');
@@ -185,9 +192,12 @@ const ZernioIntegrationCard = () => {
   };
 
   const disconnectChannel = async () => {
-    const confirmed = window.confirm(
-      'Desconectar este canal da conta Zernio? O SGA deixará de usá-lo. Se você ativou a coexistência, talvez também precise desconectar o número no WhatsApp Business.'
-    );
+    const confirmed = await confirm({
+      title: 'Desconectar canal Zernio',
+      message:
+        'Desconectar este canal da conta Zernio? O SGA deixará de usá-lo. Se você ativou a coexistência, talvez também precise desconectar o número no WhatsApp Business.',
+      confirmLabel: 'Desconectar',
+    });
     if (!confirmed) return;
     setBusy(true);
     setErrorMessage('');

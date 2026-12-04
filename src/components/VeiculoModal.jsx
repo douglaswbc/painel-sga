@@ -2,6 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { X, Loader2 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { getSegmentLabels } from '../utils/segmentConfig';
+import { FIELD_LIMITS, assetSchema, validateWithZod } from '../utils/formSchemas';
+import { CharCounter } from './ui/Input';
 import { veiculosService } from '../services/veiculos';
 import { toast } from 'react-toastify';
 
@@ -44,8 +46,16 @@ const VeiculoModal = ({ isOpen, onClose, onSuccess, veiculo = null, userId }) =>
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    setLoading(true);
+    const check = validateWithZod(assetSchema, {
+      ...formData,
+      ano: formData.ano ? parseInt(formData.ano, 10) : null,
+    });
+    if (!check.success) {
+      toast.error(check.firstError);
+      return;
+    }
 
+    setLoading(true);
     try {
       const { contratos, id, ...cleanData } = formData;
 
@@ -99,6 +109,7 @@ const VeiculoModal = ({ isOpen, onClose, onSuccess, veiculo = null, userId }) =>
               <label className="block text-xs font-medium text-[#7a7a7a] mb-1.5">{labels.itemCodeLabel} *</label>
               <input
                 required
+                maxLength={FIELD_LIMITS.ativoCodigo}
                 placeholder={labels.itemCodePlaceholder}
                 className="w-full bg-[#f5f5f7] border border-black/15 rounded-xl px-3.5 py-2.5 text-sm font-mono uppercase text-[#1d1d1f] placeholder:text-[#7a7a7a] focus:border-[#0066cc] outline-none"
                 value={formData.placa}
@@ -108,6 +119,7 @@ const VeiculoModal = ({ isOpen, onClose, onSuccess, veiculo = null, userId }) =>
             <div>
               <label className="block text-xs font-medium text-[#7a7a7a] mb-1.5">Categoria</label>
               <input
+                maxLength={FIELD_LIMITS.ativoCategoria}
                 placeholder={labels.itemCategoryPlaceholder}
                 className="w-full bg-[#f5f5f7] border border-black/15 rounded-xl px-3.5 py-2.5 text-sm text-[#1d1d1f] placeholder:text-[#7a7a7a] focus:border-[#0066cc] outline-none"
                 value={formData.categoria}
@@ -121,6 +133,7 @@ const VeiculoModal = ({ isOpen, onClose, onSuccess, veiculo = null, userId }) =>
               <label className="block text-xs font-medium text-[#7a7a7a] mb-1.5">{labels.itemNameLabel} *</label>
               <input
                 required
+                maxLength={FIELD_LIMITS.ativoNome}
                 placeholder={labels.itemNamePlaceholder}
                 className="w-full bg-[#f5f5f7] border border-black/15 rounded-xl px-3.5 py-2.5 text-sm text-[#1d1d1f] placeholder:text-[#7a7a7a] focus:border-[#0066cc] outline-none"
                 value={formData.modelo}
@@ -130,6 +143,7 @@ const VeiculoModal = ({ isOpen, onClose, onSuccess, veiculo = null, userId }) =>
             <div>
               <label className="block text-xs font-medium text-[#7a7a7a] mb-1.5">{labels.itemBrandLabel}</label>
               <input
+                maxLength={FIELD_LIMITS.ativoMarca}
                 placeholder={labels.itemBrandPlaceholder}
                 className="w-full bg-[#f5f5f7] border border-black/15 rounded-xl px-3.5 py-2.5 text-sm text-[#1d1d1f] placeholder:text-[#7a7a7a] focus:border-[#0066cc] outline-none"
                 value={formData.marca || ''}
@@ -142,6 +156,7 @@ const VeiculoModal = ({ isOpen, onClose, onSuccess, veiculo = null, userId }) =>
             <div>
               <label className="block text-xs font-medium text-[#7a7a7a] mb-1.5">{labels.itemMeta1Label}</label>
               <input
+                maxLength={FIELD_LIMITS.ativoDetalhe}
                 placeholder={labels.itemMeta1Placeholder}
                 className="w-full bg-[#f5f5f7] border border-black/15 rounded-xl px-3.5 py-2.5 text-sm text-[#1d1d1f] placeholder:text-[#7a7a7a] focus:border-[#0066cc] outline-none"
                 value={formData.cor || ''}
@@ -152,6 +167,8 @@ const VeiculoModal = ({ isOpen, onClose, onSuccess, veiculo = null, userId }) =>
               <label className="block text-xs font-medium text-[#7a7a7a] mb-1.5">{labels.itemMeta2Label}</label>
               <input
                 type="number"
+                min={1900}
+                max={2100}
                 placeholder={labels.itemMeta2Placeholder}
                 className="w-full bg-[#f5f5f7] border border-black/15 rounded-xl px-3.5 py-2.5 text-sm text-[#1d1d1f] placeholder:text-[#7a7a7a] focus:border-[#0066cc] outline-none"
                 value={formData.ano}
@@ -161,9 +178,13 @@ const VeiculoModal = ({ isOpen, onClose, onSuccess, veiculo = null, userId }) =>
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-[#7a7a7a] mb-1.5">Observações / Detalhes adicionais</label>
+            <div className="mb-1.5 flex items-center justify-between">
+              <label className="block text-xs font-medium text-[#7a7a7a]">Observações / Detalhes adicionais</label>
+              <CharCounter value={formData.descricao} max={FIELD_LIMITS.ativoDescricao} />
+            </div>
             <textarea
               rows={2}
+              maxLength={FIELD_LIMITS.ativoDescricao}
               placeholder="Informações úteis, endereço, especificações técnicas..."
               className="w-full bg-[#f5f5f7] border border-black/15 rounded-xl px-3.5 py-2 text-sm text-[#1d1d1f] placeholder:text-[#7a7a7a] focus:border-[#0066cc] outline-none"
               value={formData.descricao}

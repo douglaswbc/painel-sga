@@ -8,17 +8,27 @@ const router = Router();
 router.use(requireAuth);
 
 const assetInputSchema = z.object({
-  placa: z.string().trim().optional(),
-  identificador: z.string().trim().optional(),
-  modelo: z.string().trim().optional(),
-  titulo: z.string().trim().optional(),
-  nome: z.string().trim().optional(),
-  marca: z.string().trim().optional().nullable(),
-  cor: z.string().trim().optional().nullable(),
-  ano: z.union([z.coerce.number().int(), z.null()]).optional(),
-  tipo: z.string().trim().max(40).optional().nullable(),
-  categoria: z.string().trim().max(80).optional().nullable(),
-  descricao: z.string().trim().max(500).optional().nullable(),
+  placa: z.string().trim().max(30, 'Código / identificador deve ter no máximo 30 caracteres.').optional(),
+  identificador: z.string().trim().max(30, 'Código / identificador deve ter no máximo 30 caracteres.').optional(),
+  modelo: z.string().trim().max(120, 'Nome / modelo deve ter no máximo 120 caracteres.').optional(),
+  titulo: z.string().trim().max(120, 'Nome / título deve ter no máximo 120 caracteres.').optional(),
+  nome: z.string().trim().max(120, 'Nome deve ter no máximo 120 caracteres.').optional(),
+  marca: z.string().trim().max(80, 'Marca / fabricante deve ter no máximo 80 caracteres.').optional().nullable(),
+  cor: z.string().trim().max(80, 'Especificação / cor deve ter no máximo 80 caracteres.').optional().nullable(),
+  ano: z
+    .preprocess(
+      (v) => (v === '' || v === null || v === undefined ? null : v),
+      z.coerce
+        .number()
+        .int('Ano inválido.')
+        .min(1900, 'Ano deve ser entre 1900 e 2100.')
+        .max(2100, 'Ano deve ser entre 1900 e 2100.')
+        .nullable(),
+    )
+    .optional(),
+  tipo: z.string().trim().max(40, 'Tipo deve ter no máximo 40 caracteres.').optional().nullable(),
+  categoria: z.string().trim().max(80, 'Categoria deve ter no máximo 80 caracteres.').optional().nullable(),
+  descricao: z.string().trim().max(500, 'Descrição deve ter no máximo 500 caracteres.').optional().nullable(),
   atributos: z.record(z.string(), z.union([z.string(), z.number(), z.boolean(), z.null()])).optional().nullable(),
   ativo: z.boolean().optional(),
 });

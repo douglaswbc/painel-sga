@@ -4,6 +4,12 @@ import { useAuth } from '../contexts/AuthContext';
 import { getSegmentPresetList } from '../utils/segmentConfig';
 import { usuariosService } from '../services/usuarios';
 import { toast } from 'react-toastify';
+import {
+  FIELD_LIMITS,
+  adminUserCreateSchema,
+  adminUserUpdateSchema,
+  validateWithZod,
+} from '../utils/formSchemas';
 import { formatWhatsAppToAPI } from '../utils/formatters';
 
 const UserModal = ({ isOpen, onClose, onSuccess, userToEdit = null }) => {
@@ -53,10 +59,18 @@ const UserModal = ({ isOpen, onClose, onSuccess, userToEdit = null }) => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    setLoading(true);
-
     const cleanWhatsApp = formatWhatsAppToAPI(formData.whatsapp);
-    
+    const schema = userToEdit?.id ? adminUserUpdateSchema : adminUserCreateSchema;
+    const check = validateWithZod(schema, {
+      ...formData,
+      whatsapp: cleanWhatsApp,
+    });
+    if (!check.success) {
+      toast.error(check.firstError);
+      return;
+    }
+
+    setLoading(true);
     try {
       if (userToEdit?.id) {
         await usuariosService.adminUpdate(userToEdit.id, {
@@ -68,10 +82,6 @@ const UserModal = ({ isOpen, onClose, onSuccess, userToEdit = null }) => {
         });
         toast.success("Perfil atualizado!");
       } else {
-        if (formData.password.length < 6) {
-          throw new Error("A senha deve ter pelo menos 6 caracteres.");
-        }
-
         await usuariosService.createUserAdmin(formData, cleanWhatsApp);
         toast.success('Acesso criado com sucesso!');
       }
@@ -105,6 +115,7 @@ const UserModal = ({ isOpen, onClose, onSuccess, userToEdit = null }) => {
             <label className="block text-xs font-bold text-slate-500 uppercase mb-1">Nome Completo</label>
             <input
               required
+              maxLength={FIELD_LIMITS.nomeCompleto}
               className="w-full bg-input border border-slate-600 rounded-lg px-4 py-2 text-white focus:border-accent outline-none"
               value={formData.nome_completo}
               onChange={e => setFormData({...formData, nome_completo: e.target.value})}
@@ -117,6 +128,7 @@ const UserModal = ({ isOpen, onClose, onSuccess, userToEdit = null }) => {
               <input
                 type="email"
                 required
+                maxLength={FIELD_LIMITS.email}
                 disabled={!!userToEdit}
                 className="w-full bg-input border border-slate-600 rounded-lg px-4 py-2 text-white focus:border-accent outline-none disabled:opacity-50 font-mono text-sm"
                 value={formData.email}
@@ -129,6 +141,7 @@ const UserModal = ({ isOpen, onClose, onSuccess, userToEdit = null }) => {
               </label>
               <input
                 placeholder="DDD + Número"
+                maxLength={FIELD_LIMITS.whatsappMasked}
                 className="w-full bg-input border border-slate-600 rounded-lg px-4 py-2 text-white focus:border-accent outline-none font-mono text-sm"
                 value={formData.whatsapp}
                 onChange={e => setFormData({...formData, whatsapp: e.target.value})}
@@ -146,6 +159,8 @@ const UserModal = ({ isOpen, onClose, onSuccess, userToEdit = null }) => {
                 <input
                   type={showPassword ? 'text' : 'password'}
                   required={!userToEdit}
+                  minLength={FIELD_LIMITS.passwordMin}
+                  maxLength={FIELD_LIMITS.passwordMax}
                   placeholder="Mínimo 6 caracteres"
                   className="w-full rounded-lg border border-slate-600 bg-white py-2 pl-4 pr-10 font-mono text-sm text-[#1d1d1f] outline-none focus:border-accent"
                   value={formData.password}
