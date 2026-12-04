@@ -2,6 +2,7 @@ import { loadEnv } from '../config/env.js';
 import { getDb } from '../db/database.js';
 import { decryptSecret } from '../utils/crypto.js';
 import { sendResendEmail } from './resend.js';
+import { isLandlordSubscriptionActive } from './saas-billing-service.js';
 
 export const META_BR_RATES_BRL: Record<string, number> = {
   MARKETING: 0.3217,
@@ -633,7 +634,12 @@ export async function runDailySummaryCron(now = new Date()): Promise<DailySummar
 
   for (const row of configs) {
     const ownerId = String(row.id_usuario);
-    if (row.owner_role !== 'locador' || Number(row.owner_ativo) !== 1 || !row.owner_email) {
+    if (
+      row.owner_role !== 'locador' ||
+      Number(row.owner_ativo) !== 1 ||
+      !row.owner_email ||
+      !isLandlordSubscriptionActive(ownerId)
+    ) {
       results.push({ ownerId, status: 'skipped', reason: 'inactive_or_missing_email' });
       continue;
     }

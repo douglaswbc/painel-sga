@@ -26,6 +26,8 @@ const rawEnvSchema = z.object({
   ADMIN_NAME: z.string().trim().min(1).default('Administrador'),
 
   MP_WEBHOOK_URL: z.string().trim().url().optional(),
+  PLATFORM_MP_ACCESS_TOKEN: z.string().trim().optional(),
+  PLATFORM_MP_WEBHOOK_SECRET: z.string().trim().optional(),
   ZERNIO_REDIRECT_BASE_URL: z.string().trim().url().optional(),
   SGA_APP_URL: z.string().trim().url().optional(),
 
@@ -63,10 +65,15 @@ export type AppEnv = {
   };
   urls: {
     mpWebhook: string;
+    platformMpWebhook: string;
     metaWebhook: string;
     lockWebhook: string;
     zernioRedirectBase: string;
     sgaApp: string;
+  };
+  platformMp: {
+    accessToken: string;
+    webhookSecret: string;
   };
   meta: {
     appId: string;
@@ -123,10 +130,15 @@ export function loadEnv(): AppEnv {
     },
     urls: {
       mpWebhook: (data.MP_WEBHOOK_URL ?? `${appPublicUrl}/api/webhooks/mercadopago`).replace(/\/+$/, ''),
+      platformMpWebhook: `${appPublicUrl}/api/webhooks/mercadopago/plataforma`,
       metaWebhook: `${appPublicUrl}/api/webhooks/meta`,
       lockWebhook: `${appPublicUrl}/api/webhooks/fechadura`,
       zernioRedirectBase: (data.ZERNIO_REDIRECT_BASE_URL ?? appPublicUrl).replace(/\/+$/, ''),
       sgaApp: (data.SGA_APP_URL ?? appPublicUrl).replace(/\/+$/, ''),
+    },
+    platformMp: {
+      accessToken: data.PLATFORM_MP_ACCESS_TOKEN ?? '',
+      webhookSecret: data.PLATFORM_MP_WEBHOOK_SECRET ?? '',
     },
     meta: {
       appId: data.META_APP_ID ?? '',

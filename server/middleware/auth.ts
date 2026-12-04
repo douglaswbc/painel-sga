@@ -8,6 +8,11 @@ import {
   type SegmentId,
 } from '../config/segments.js';
 import { getDb } from '../db/database.js';
+import {
+  getUserSubscriptionSummary,
+  type SubscriptionSummary,
+} from '../services/saas-billing-service.js';
+import { isTenantPortalEnabled } from '../services/tenant-portal-service.js';
 
 export type AuthUser = {
   id: string;
@@ -23,6 +28,8 @@ export type AuthUser = {
   mp_notification_url: string | null;
   reminder_stagger_minutes: number;
   reminder_dispatch_delay_seconds: number;
+  subscription: SubscriptionSummary | null;
+  tenant_portal_enabled: boolean;
 };
 
 declare global {
@@ -99,12 +106,15 @@ export function getSafeUserById(userId: string): AuthUser | null {
 
   if (!row) return null;
 
+  const role = row.role as AuthUser['role'];
+  const subscription = role === 'admin' ? null : getUserSubscriptionSummary(String(row.id));
+
   return {
     id: String(row.id),
     email: String(row.email),
     nome_completo: row.nome_completo ? String(row.nome_completo) : null,
     whatsapp: row.whatsapp ? String(row.whatsapp) : null,
-    role: row.role as AuthUser['role'],
+    role,
     empresa_nome: row.empresa_nome ? String(row.empresa_nome) : null,
     segmento: normalizeSegmentId(row.segmento),
     segmento_config: normalizeSegmentConfig(row.segmento_config_json),
@@ -113,6 +123,8 @@ export function getSafeUserById(userId: string): AuthUser | null {
     mp_notification_url: row.mp_notification_url ? String(row.mp_notification_url) : null,
     reminder_stagger_minutes: Number(row.reminder_stagger_minutes ?? 2),
     reminder_dispatch_delay_seconds: Number(row.reminder_dispatch_delay_seconds ?? 5),
+    subscription,
+    tenant_portal_enabled: isTenantPortalEnabled(),
   };
 }
 
@@ -148,6 +160,26 @@ export function requireAdmin(req: Request, res: Response, next: NextFunction): v
   }
   if (req.user.role !== 'admin') {
     res.status(403).json({ error: 'Acesso restrito a administradores.' });
+    return;
+  }
+  next();
+}
+
+export function requireActiveSubscription(req: Request, res: Response, next: NextFunction): void {
+  if (!req.user) {
+    res.status(401).json({ error: 'Autenticação obrigatória.' });
+    return;
+  }
+  if (req.user.role === 'admin') {
+    next();
+    return;
+  }
+  if (req.user.subscription?.blocked) {
+    res.status(402).json({
+      error: 'Sua assinatura está pendente ou suspensa. Regularize o pagamento para continuar.',
+      code: 'SUBSCRIPTION_SUSPENDED',
+      subscription: req.user.subscription,
+    });
     return;
   }
   next();

@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Navigate, Outlet, useLocation } from 'react-router-dom';
+import { Navigate, Outlet, useLocation, Link } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import Sidebar from './Sidebar';
 import BottomNav from './BottomNav';
@@ -8,7 +8,7 @@ import QuickActionsMenu from './QuickActionsMenu';
 import MetaAlertBanner from './MetaAlertBanner';
 import { useNavCounts } from '../hooks/useNavCounts';
 import { getSegmentLabels } from '../utils/segmentConfig';
-import { Menu, Search, Command } from 'lucide-react';
+import { AlertTriangle, Menu, Search, Command } from 'lucide-react';
 
 function getPageTitles(labels) {
   return {
@@ -23,6 +23,7 @@ function getPageTitles(labels) {
     '/mensagens': 'Mensagens WhatsApp',
     '/acessos': 'Controle de Acessos',
     '/configuracoes': 'Configurações',
+    '/assinatura': 'Minha Assinatura',
     '/admin': 'Painel Admin',
   };
 }
@@ -34,14 +35,16 @@ const DashboardLayout = () => {
   const location = useLocation();
   const isAdmin = profile?.role === 'admin';
   const isLandlord = profile?.role === 'locador';
+  const subscription = profile?.subscription || null;
+  const isSubscriptionBlocked = Boolean(isLandlord && subscription?.blocked);
   const labels = getSegmentLabels(profile);
   const pageTitles = getPageTitles(labels);
 
-  const { counts } = useNavCounts(isLandlord ? user?.id : null);
+  const { counts } = useNavCounts(isLandlord && !isSubscriptionBlocked ? user?.id : null);
 
-  // Escuta atalho Ctrl+K ou Cmd+K para abrir busca rápida (apenas locador)
+  // Escuta atalho Ctrl+K ou Cmd+K para abrir busca rápida (apenas locador ativo)
   useEffect(() => {
-    if (isAdmin) return undefined;
+    if (isAdmin || isSubscriptionBlocked) return undefined;
     const handleKeyDown = (e) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
@@ -50,12 +53,15 @@ const DashboardLayout = () => {
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isAdmin]);
+  }, [isAdmin, isSubscriptionBlocked]);
 
   if (loading) return null;
   if (!user) return <Navigate to="/login" replace />;
   if (isAdmin && location.pathname !== '/admin' && location.pathname !== '/configuracoes') {
     return <Navigate to="/admin" replace />;
+  }
+  if (isSubscriptionBlocked && location.pathname !== '/assinatura') {
+    return <Navigate to="/assinatura" replace />;
   }
 
   const currentTitle = pageTitles[location.pathname] || 'Painel SGA';
@@ -87,8 +93,8 @@ const DashboardLayout = () => {
             </div>
           </div>
 
-          {/* Área Central: Busca Rápida (Desktop e Tablet, oculta para admin) */}
-          {!isAdmin && (
+          {/* Área Central: Busca Rápida (Desktop e Tablet, oculta para admin ou assinatura suspensa) */}
+          {!isAdmin && !isSubscriptionBlocked && (
             <div className="hidden sm:flex flex-1 max-w-md mx-4">
               <button
                 type="button"
@@ -110,7 +116,7 @@ const DashboardLayout = () => {
 
           {/* Área Direita: Botão de Busca Mobile + Ações Rápidas */}
           <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-            {!isAdmin && (
+            {!isAdmin && !isSubscriptionBlocked && (
               <>
                 <button
                   type="button"
@@ -137,16 +143,35 @@ const DashboardLayout = () => {
         </header>
 
         {/* Conteúdo Principal com compensação para a Bottom Nav no mobile */}
-        <main className={`flex-1 overflow-x-hidden overflow-y-auto p-4 md:p-6 xl:p-8 ${isAdmin ? 'pb-8' : 'pb-24 md:pb-8'}`}>
-          <div className="mx-auto mb-4 max-w-7xl">
-            <MetaAlertBanner enabled={isLandlord} />
-          </div>
+        <main className={`flex-1 overflow-x-hidden overflow-y-auto p-4 md:p-6 xl:p-8 ${isAdmin || isSubscriptionBlocked ? 'pb-8' : 'pb-24 md:pb-8'}`}>
+          {isLandlord && !isSubscriptionBlocked && (
+            <div className="mx-auto mb-4 max-w-7xl space-y-3">
+              {subscription?.in_warning && (
+                <div className="flex flex-col gap-3 rounded-[14px] border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="flex items-start gap-2.5">
+                    <AlertTriangle size={18} className="mt-0.5 shrink-0 text-amber-600" />
+                    <div>
+                      <strong>Assinatura vencida (dia {subscription.dias_atraso} de {subscription.dias_aviso} de aviso):</strong>{' '}
+                      regularize sua mensalidade para evitar o bloqueio do acesso no 4º dia após o vencimento.
+                    </div>
+                  </div>
+                  <Link
+                    to="/assinatura"
+                    className="inline-flex shrink-0 items-center justify-center rounded-full bg-amber-600 px-4 py-1.5 text-xs font-semibold !text-white hover:bg-amber-700"
+                  >
+                    Pagar agora
+                  </Link>
+                </div>
+              )}
+              <MetaAlertBanner enabled={isLandlord} />
+            </div>
+          )}
           <Outlet />
         </main>
       </div>
 
-      {/* Barra de Navegação Inferior (Mobile Only, apenas operação de locador) */}
-      {!isAdmin && (
+      {/* Barra de Navegação Inferior (Mobile Only, apenas operação de locador ativo) */}
+      {!isAdmin && !isSubscriptionBlocked && (
         <BottomNav
           onOpenMenu={() => setIsSidebarOpen(true)}
           onOpenQuickActions={() => setIsSearchOpen(true)}
@@ -155,7 +180,7 @@ const DashboardLayout = () => {
       )}
 
       {/* Modal de Busca Rápida / Command Palette */}
-      {!isAdmin && (
+      {!isAdmin && !isSubscriptionBlocked && (
         <QuickSearchModal
           isOpen={isSearchOpen}
           onClose={() => setIsSearchOpen(false)}

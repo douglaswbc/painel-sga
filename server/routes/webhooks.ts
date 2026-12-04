@@ -1,5 +1,6 @@
 import { Router, type Request, type Response } from 'express';
 import { handleMercadoPagoWebhook } from '../services/billing-service.js';
+import { handlePlatformMpWebhook } from '../services/saas-billing-service.js';
 import {
   handleMetaWebhookEvent,
   handleZernioLockWebhook,
@@ -72,6 +73,25 @@ router.post('/mercadopago', async (req, res) => {
     console.error('[webhook:mercadopago] Erro ao processar:', error);
     res.status(400).json({
       error: error instanceof Error ? error.message : 'Erro ao processar o pagamento.',
+    });
+  }
+});
+
+/**
+ * Webhook de pagamentos do Mercado Pago da plataforma SaaS (assinaturas dos locadores).
+ */
+router.post('/mercadopago/plataforma', async (req, res) => {
+  try {
+    const outcome = await handlePlatformMpWebhook(
+      req.body ?? {},
+      req.query as Record<string, unknown>,
+      req.headers,
+    );
+    res.status(outcome.status).json(outcome.body);
+  } catch (error) {
+    console.error('[webhook:mercadopago:plataforma] Erro ao processar:', error);
+    res.status(400).json({
+      error: error instanceof Error ? error.message : 'Erro ao processar o pagamento da assinatura.',
     });
   }
 });

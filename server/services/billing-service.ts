@@ -9,6 +9,7 @@ import {
   reminderStartAt,
 } from './billing-helpers.js';
 import { blockingAlertOwners } from './meta-alerts.js';
+import { isLandlordSubscriptionActive } from './saas-billing-service.js';
 import { getUserMpToken } from './secrets.js';
 import { sendChargeReminder, sendPaymentConfirmationForWebhook } from './whatsapp-sender.js';
 
@@ -93,6 +94,9 @@ export async function runAutoBilling(ownerId?: string): Promise<{ results: Billi
   const landlordScheduledReminder = new Map<string, Date>();
 
   for (const contrato of contratos) {
+    if (!isLandlordSubscriptionActive(String(contrato.id_usuario))) {
+      continue;
+    }
     try {
       const mpToken = getUserMpToken(String(contrato.id_usuario));
       if (!mpToken) throw new Error('Locador sem token do Mercado Pago configurado.');
@@ -408,7 +412,7 @@ export async function runChargeReminders(): Promise<void> {
 
   for (let i = 0; i < charges.length; i++) {
     const charge = charges[i];
-    if (blockedOwners.has(charge.id_usuario)) continue;
+    if (blockedOwners.has(charge.id_usuario) || !isLandlordSubscriptionActive(charge.id_usuario)) continue;
 
     try {
       await sendChargeReminder(charge.id_usuario, charge.id, {

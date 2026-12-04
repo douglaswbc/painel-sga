@@ -1,21 +1,35 @@
 import React, { useEffect, useState } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import { usuariosService } from '../services/usuarios';
-import { 
-  ShieldAlert, Users, Plus, Edit, 
-  Search, Loader2, Key, UserCheck, 
-  UserX, Mail, Trash2
+import {
+  ShieldAlert, Users, Plus, Edit,
+  Search, Loader2, Key, UserCheck,
+  UserX, Mail, Trash2, CreditCard
 } from 'lucide-react';
 import { toast } from 'react-toastify';
 import UserModal from '../components/UserModal';
+import AdminSaasPanel from '../components/AdminSaasPanel';
+import AdminSubscriptionModal from '../components/AdminSubscriptionModal';
+
+const SUB_BADGE = {
+  ativa: { label: 'Ativa', cls: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
+  trial: { label: 'Trial', cls: 'bg-blue-50 text-[#0066cc] border-blue-200' },
+  aviso: { label: 'Aviso', cls: 'bg-amber-50 text-amber-800 border-amber-200' },
+  suspensa: { label: 'Suspensa', cls: 'bg-red-50 text-red-700 border-red-200' },
+  pendente_ativacao: { label: 'Aguard. 1º pgto', cls: 'bg-amber-50 text-amber-800 border-amber-200' },
+  cortesia: { label: 'Cortesia', cls: 'bg-indigo-50 text-indigo-700 border-indigo-200' },
+  cancelada: { label: 'Cancelada', cls: 'bg-slate-100 text-slate-600 border-slate-200' },
+};
 
 const Admin = () => {
   const { profile } = useAuth();
+  const [activeTab, setActiveTab] = useState('usuarios');
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [selectedUser, setSelectedUser] = useState(null);
+  const [subModalUser, setSubModalUser] = useState(null);
 
   const fetchUsers = async () => {
     try {
@@ -86,14 +100,40 @@ const Admin = () => {
             <p className="text-slate-400 text-sm">Controle de acessos e permissões do sistema.</p>
           </div>
         </div>
-        <button 
-          onClick={() => { setSelectedUser(null); setIsModalOpen(true); }}
-          className="bg-accent hover:bg-indigo-700 text-white px-4 py-2 rounded-lg flex items-center gap-2 font-bold transition-all shadow-lg shadow-indigo-500/20"
+        {activeTab === 'usuarios' && (
+          <button
+            onClick={() => { setSelectedUser(null); setIsModalOpen(true); }}
+            className="bg-accent hover:bg-indigo-700 text-white px-4 py-2 rounded-lg flex items-center gap-2 font-bold transition-all shadow-lg shadow-indigo-500/20"
+          >
+            <Plus size={20} /> Novo Usuário
+          </button>
+        )}
+      </div>
+
+      <div className="flex flex-wrap gap-2 border-b border-slate-700 pb-3">
+        <button
+          type="button"
+          onClick={() => setActiveTab('usuarios')}
+          className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition ${
+            activeTab === 'usuarios' ? 'bg-blue-600 text-white' : 'bg-card border border-slate-700 text-slate-400 hover:text-[#1d1d1f]'
+          }`}
         >
-          <Plus size={20} /> Novo Usuário
+          <Users size={16} /> Usuários & Assinaturas
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab('saas')}
+          className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition ${
+            activeTab === 'saas' ? 'bg-blue-600 text-white' : 'bg-card border border-slate-700 text-slate-400 hover:text-[#1d1d1f]'
+          }`}
+        >
+          <CreditCard size={16} /> Plano, MP & Portal
         </button>
       </div>
 
+      {activeTab === 'saas' ? (
+        <AdminSaasPanel />
+      ) : (
       <div className="bg-card rounded-xl border border-slate-700 shadow-lg overflow-hidden">
         <div className="p-4 border-b border-slate-700 flex flex-wrap gap-4 items-center justify-between">
           <div className="relative max-w-md w-full">
@@ -120,6 +160,7 @@ const Admin = () => {
                 <tr>
                   <th className="p-4 text-slate-400 font-bold text-xs uppercase tracking-widest">Usuário</th>
                   <th className="p-4 text-slate-400 font-bold text-xs uppercase tracking-widest">Cargo</th>
+                  <th className="p-4 text-slate-400 font-bold text-xs uppercase tracking-widest">Assinatura</th>
                   <th className="p-4 text-slate-400 font-bold text-xs uppercase tracking-widest">Status</th>
                   <th className="p-4 text-slate-400 font-bold text-xs uppercase tracking-widest text-right">Ações</th>
                 </tr>
@@ -152,6 +193,23 @@ const Admin = () => {
                       </span>
                     </td>
                     <td className="p-4">
+                      {u.role === 'admin' ? (
+                        <span className="text-xs text-slate-500">—</span>
+                      ) : u.subscription ? (
+                        <div className="space-y-0.5">
+                          <span className={`inline-flex rounded-full border px-2 py-0.5 text-[11px] font-medium ${(SUB_BADGE[u.subscription.status] || SUB_BADGE.ativa).cls}`}>
+                            {(SUB_BADGE[u.subscription.status] || SUB_BADGE.ativa).label}
+                            {u.subscription.in_warning ? ` (${u.subscription.dias_atraso}/${u.subscription.dias_aviso}d)` : ''}
+                          </span>
+                          <div className="text-[11px] text-slate-500">
+                            Venc: {u.subscription.proximo_vencimento?.split('-').reverse().join('/')}
+                          </div>
+                        </div>
+                      ) : (
+                        <span className="text-xs text-slate-500">Sem plano</span>
+                      )}
+                    </td>
+                    <td className="p-4">
                       <button 
                         onClick={() => !isSelf && toggleUserStatus(u.id, u.ativo)}
                         disabled={isSelf}
@@ -165,6 +223,16 @@ const Admin = () => {
                       </button>
                     </td>
                     <td className="p-4 text-right space-x-2">
+                      {u.role !== 'admin' && (
+                        <button
+                          onClick={() => setSubModalUser(u)}
+                          className="p-2 text-[#0066cc] hover:bg-blue-50 rounded-lg transition-colors"
+                          title="Gerenciar Assinatura"
+                        >
+                          <CreditCard size={18} />
+                        </button>
+                      )}
+
                       <button 
                         onClick={() => { setSelectedUser(u); setIsModalOpen(true); }}
                         className="p-2 text-indigo-400 hover:bg-indigo-400/10 rounded-lg transition-colors"
@@ -191,12 +259,20 @@ const Admin = () => {
           )}
         </div>
       </div>
+      )}
 
       <UserModal 
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
         onSuccess={fetchUsers}
         userToEdit={selectedUser}
+      />
+
+      <AdminSubscriptionModal
+        isOpen={Boolean(subModalUser)}
+        onClose={() => setSubModalUser(null)}
+        onSuccess={fetchUsers}
+        user={subModalUser}
       />
     </div>
   );

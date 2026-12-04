@@ -2,7 +2,7 @@ import React, { useState, useMemo, useEffect, useRef } from 'react';
 import {
   Plus, Pencil, Trash2, Search, MapPin,
   Phone, Mail, ToggleLeft, ToggleRight, X,
-  UserCheck, ShieldAlert, MessageSquare, CalendarClock
+  UserCheck, ShieldAlert, MessageSquare, CalendarClock, Link2
 } from 'lucide-react';
 import { toast } from 'react-toastify';
 import { useAuth } from '../contexts/AuthContext';
@@ -223,6 +223,17 @@ const Locatarios = () => {
     setShowModal(true);
   };
 
+  const handleCopyPortalLink = async (item) => {
+    if (!item?.portal_token) return;
+    const url = `${window.location.origin}/portal/${item.portal_token}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      toast.success(`Link do portal de ${item.nome_completo} copiado!`);
+    } catch {
+      toast.info(url);
+    }
+  };
+
   return (
     <div className="space-y-6 animate-in slide-in-from-bottom-4 duration-500">
       <PageHeader
@@ -321,6 +332,15 @@ const Locatarios = () => {
                 </Td>
                 <Td className="text-right">
                   <div className="flex items-center justify-end gap-2">
+                    {profile?.tenant_portal_enabled && item.portal_token && (
+                      <button
+                        onClick={() => handleCopyPortalLink(item)}
+                        className="p-2 text-zinc-500 hover:text-blue-600 hover:bg-blue-500/10 rounded-xl transition-all"
+                        title="Copiar link do portal do cliente"
+                      >
+                        <Link2 size={18} />
+                      </button>
+                    )}
                     <button onClick={() => { setSelectedTenantForMessage(item); setIsMessageModalOpen(true); }}
                       className="p-2 text-zinc-500 hover:text-indigo-400 hover:bg-indigo-400/10 rounded-xl transition-all" title="Enviar WhatsApp"><MessageSquare size={18} /></button>
                     <button onClick={() => { setSelectedTenantForAgendamento(item); setIsAgendamentoModalOpen(true); }}
@@ -366,6 +386,9 @@ const Locatarios = () => {
                 <div className="flex gap-1">
                   <Button variant="ghost" size="sm" icon={MessageSquare} onClick={() => { setSelectedTenantForMessage(item); setIsMessageModalOpen(true); }}>Mensagem</Button>
                   <Button variant="ghost" size="sm" icon={CalendarClock} onClick={() => { setSelectedTenantForAgendamento(item); setIsAgendamentoModalOpen(true); }}>Agenda</Button>
+                  {profile?.tenant_portal_enabled && item.portal_token && (
+                    <Button variant="ghost" size="sm" icon={Link2} onClick={() => handleCopyPortalLink(item)}>Portal</Button>
+                  )}
                 </div>
                 <div className="flex gap-2">
                   <button onClick={() => openEdit(item)} className="p-2.5 bg-indigo-500/10 text-indigo-500 rounded-xl"><Pencil size={18} /></button>

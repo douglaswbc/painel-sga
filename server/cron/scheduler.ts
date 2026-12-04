@@ -8,6 +8,7 @@ export type CronHandlers = {
   lembretes?: CronHandler;
   agendamentos?: CronHandler;
   resumoDiario?: CronHandler;
+  saasLifecycle?: CronHandler;
 };
 
 const activeTasks: ScheduledTask[] = [];
@@ -44,6 +45,7 @@ export function startScheduler(): void {
   if (activeTasks.length > 0) return;
 
   const fiveMinTask = cron.schedule('*/5 * * * *', async () => {
+    await runWithLock('saasLifecycle', registeredHandlers.saasLifecycle);
     await runWithLock('faturamento', registeredHandlers.faturamento);
     await runWithLock('lembretes', registeredHandlers.lembretes);
     await runWithLock('agendamentos', registeredHandlers.agendamentos);

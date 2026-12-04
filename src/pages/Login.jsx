@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams, Link } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import { Mail, Lock, Loader2 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
@@ -88,6 +88,13 @@ const Login = () => {
             {loading ? <Loader2 className="w-5 h-5 animate-spin" /> : 'Entrar'}
           </button>
         </form>
+
+        <div className="mt-6 border-t border-black/10 pt-5 text-center text-sm text-[#66666a]">
+          Ainda não tem conta?{' '}
+          <Link to="/cadastro" className="font-medium text-[#0066cc] hover:underline">
+            Criar conta e assinar
+          </Link>
+        </div>
       </section>
     </main>
   );

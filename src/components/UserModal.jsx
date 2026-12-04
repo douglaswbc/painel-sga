@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { X, Loader2, User, Key, Shield, Smartphone } from 'lucide-react';
+import { X, Loader2, User, Key, Shield, Smartphone, Eye, EyeOff } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { getSegmentPresetList } from '../utils/segmentConfig';
 import { usuariosService } from '../services/usuarios';
@@ -10,23 +10,25 @@ const UserModal = ({ isOpen, onClose, onSuccess, userToEdit = null }) => {
   const { profile } = useAuth();
   const isSelf = Boolean(userToEdit?.id && profile?.id && userToEdit.id === profile.id);
   const [loading, setLoading] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
   const [formData, setFormData] = useState({
     nome_completo: '',
     email: '',
     whatsapp: '',
-    role: 'locatario',
+    role: 'locador',
     segmento: 'geral',
     ativo: true,
     password: ''
   });
 
   useEffect(() => {
+    setShowPassword(false);
     if (userToEdit) {
       setFormData({
         nome_completo: userToEdit.nome_completo || '',
         email: userToEdit.email || '',
         whatsapp: userToEdit.whatsapp || '',
-        role: userToEdit.role || 'locatario',
+        role: userToEdit.role || 'locador',
         segmento: userToEdit.segmento || 'geral',
         ativo: Boolean(userToEdit.ativo),
         password: ''
@@ -36,7 +38,7 @@ const UserModal = ({ isOpen, onClose, onSuccess, userToEdit = null }) => {
         nome_completo: '', 
         email: '', 
         whatsapp: '', 
-        role: 'locatario', 
+        role: 'locador', 
         segmento: 'geral',
         ativo: true, 
         password: ''
@@ -136,17 +138,29 @@ const UserModal = ({ isOpen, onClose, onSuccess, userToEdit = null }) => {
           </div>
 
           {!userToEdit && (
-            <div className="bg-indigo-500/5 p-3 rounded-lg border border-indigo-500/10">
-              <label className="block text-xs font-bold text-indigo-400 uppercase mb-1 flex items-center gap-1">
+            <div className="rounded-lg border border-blue-200 bg-blue-50/70 p-3">
+              <label className="mb-1 flex items-center gap-1 text-xs font-bold uppercase text-[#0066cc]">
                 <Key size={12} /> Senha de Acesso
               </label>
-              <input
-                type="password"
-                required={!userToEdit}
-                className="w-full bg-input border border-slate-600 rounded-lg px-4 py-2 text-white focus:border-accent outline-none font-mono"
-                value={formData.password}
-                onChange={e => setFormData({...formData, password: e.target.value})}
-              />
+              <div className="relative">
+                <input
+                  type={showPassword ? 'text' : 'password'}
+                  required={!userToEdit}
+                  placeholder="Mínimo 6 caracteres"
+                  className="w-full rounded-lg border border-slate-600 bg-white py-2 pl-4 pr-10 font-mono text-sm text-[#1d1d1f] outline-none focus:border-accent"
+                  value={formData.password}
+                  onChange={e => setFormData({...formData, password: e.target.value})}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-1 text-[#66666a] hover:bg-black/5 hover:text-[#1d1d1f]"
+                  aria-label={showPassword ? 'Ocultar senha' : 'Visualizar senha'}
+                  title={showPassword ? 'Ocultar senha' : 'Visualizar senha'}
+                >
+                  {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                </button>
+              </div>
             </div>
           )}
 
@@ -158,7 +172,9 @@ const UserModal = ({ isOpen, onClose, onSuccess, userToEdit = null }) => {
               value={formData.role}
               onChange={e => setFormData({...formData, role: e.target.value})}
             >
-              <option value="locatario">Cliente / Final (Locatário)</option>
+              {userToEdit?.role === 'locatario' && (
+                <option value="locatario" disabled>Cliente / Final (Legado)</option>
+              )}
               <option value="locador">Operador / Empresa (Locador)</option>
               <option value="admin">Administrador do Sistema</option>
             </select>
@@ -197,11 +213,11 @@ const UserModal = ({ isOpen, onClose, onSuccess, userToEdit = null }) => {
           </div>
 
           <div className="flex justify-end gap-3 mt-8">
-            <button type="button" onClick={onClose} className="px-4 py-2 text-slate-400 hover:text-white">Cancelar</button>
+            <button type="button" onClick={onClose} className="px-4 py-2 text-slate-400 hover:text-[#1d1d1f]">Cancelar</button>
             <button
               type="submit"
               disabled={loading}
-              className="bg-accent hover:bg-indigo-700 text-white px-6 py-2 rounded-lg font-bold flex items-center gap-2 disabled:opacity-50 transition-all shadow-lg shadow-indigo-500/20"
+              className="bg-blue-600 hover:bg-blue-700 text-white px-6 py-2 rounded-lg font-bold flex items-center gap-2 disabled:opacity-50 transition-all"
             >
               {loading ? <Loader2 className="animate-spin" size={18} /> : <Shield size={18}/>}
               {userToEdit ? 'Salvar Perfil' : 'Criar Acesso'}

@@ -9,6 +9,7 @@ import {
 } from './meta-alerts.js';
 import { MetaApiError } from './meta-graph.js';
 import { sendMetaTemplateMessage } from './meta-messages.js';
+import { isLandlordSubscriptionActive } from './saas-billing-service.js';
 import { normalizeProvider, zernioRequest } from './whatsapp-sender.js';
 
 type JsonRecord = Record<string, any>;
@@ -112,6 +113,9 @@ export async function runScheduledMessages(): Promise<void> {
 
   for (const schedule of schedules) {
     const ownerId = String(schedule.id_usuario);
+    if (!isLandlordSubscriptionActive(ownerId)) {
+      continue;
+    }
     const integration = integrationByOwner.get(ownerId);
     const provider = normalizeProvider(integration?.provider);
 

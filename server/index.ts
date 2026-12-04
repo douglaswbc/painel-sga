@@ -3,6 +3,7 @@ import { bootstrapAdmin, closeDb, getDb } from './db/database.js';
 import { registerCronHandlers, startScheduler, stopScheduler } from './cron/scheduler.js';
 import { runAutoBilling, runChargeReminders } from './services/billing-service.js';
 import { runDailySummaryCron } from './services/daily-summary.js';
+import { runSaasLifecycle } from './services/saas-billing-service.js';
 import { runScheduledMessages } from './services/scheduled-messages-service.js';
 import { createApp } from './app.js';
 
@@ -13,7 +14,15 @@ async function main(): Promise<void> {
   getDb();
   await bootstrapAdmin();
 
+  // Sincroniza status de assinaturas SaaS na inicialização
+  await runSaasLifecycle().catch((err) => {
+    console.warn('[saas] Falha ao sincronizar ciclo de assinaturas no startup:', err);
+  });
+
   registerCronHandlers({
+    saasLifecycle: async () => {
+      await runSaasLifecycle();
+    },
     faturamento: async () => {
       await runAutoBilling();
     },

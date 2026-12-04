@@ -55,6 +55,9 @@ const Landing = () => (
         <div className="flex items-center gap-3 sm:gap-6">
           <a href="#features" className="hidden text-sm text-[#333333] transition hover:text-[#0066cc] sm:inline">Funcionalidades</a>
           <a href="#technology" className="hidden text-sm text-[#333333] transition hover:text-[#0066cc] sm:inline">Tecnologia</a>
+          <Link to="/cadastro" className="hidden text-sm font-medium text-[#0066cc] transition hover:underline sm:inline">
+            Criar conta
+          </Link>
           <Link to="/login" className="inline-flex min-h-10 items-center justify-center rounded-full bg-[#0066cc] px-5 text-sm font-normal text-white transition-transform hover:bg-[#005ab4] active:scale-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0071e3]">
             Acessar sistema
           </Link>
@@ -73,12 +76,12 @@ const Landing = () => (
             Organize clientes, ativos (veículos, imóveis ou equipamentos), contratos e cobranças em um painel integrado, com automações pelo WhatsApp.
           </p>
           <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
-            <Link to="/login" className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full bg-[#0066cc] px-6 text-[17px] font-normal text-white transition-transform hover:bg-[#005ab4] active:scale-95 sm:w-auto">
-              Começar agora <ArrowRight size={17} aria-hidden="true" />
+            <Link to="/cadastro" className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full bg-[#0066cc] px-6 text-[17px] font-normal text-white transition-transform hover:bg-[#005ab4] active:scale-95 sm:w-auto">
+              Criar conta agora <ArrowRight size={17} aria-hidden="true" />
             </Link>
-            <a href="#features" className="inline-flex min-h-11 w-full items-center justify-center rounded-full border border-[#0066cc] px-6 text-[17px] text-[#0066cc] transition-colors hover:bg-blue-50 sm:w-auto">
-              Conhecer recursos
-            </a>
+            <Link to="/login" className="inline-flex min-h-11 w-full items-center justify-center rounded-full border border-[#0066cc] px-6 text-[17px] text-[#0066cc] transition-colors hover:bg-blue-50 sm:w-auto">
+              Já tenho conta
+            </Link>
           </div>
         </div>
       </section>

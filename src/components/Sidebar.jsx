@@ -17,9 +17,18 @@ import {
   ShieldCheck,
   X,
   Sparkles,
+  CreditCard,
 } from 'lucide-react';
 
-function buildMenuGroups(labels) {
+function buildMenuGroups(labels, isSubscriptionBlocked) {
+  if (isSubscriptionBlocked) {
+    return [
+      {
+        title: 'Assinatura',
+        items: [{ path: '/assinatura', label: 'Minha Assinatura', icon: CreditCard }],
+      },
+    ];
+  }
   const ItemIcon = labels.isVehicles ? Car : Package;
   return [
     {
@@ -48,6 +57,7 @@ function buildMenuGroups(labels) {
     {
       title: 'Sistema',
       items: [
+        { path: '/assinatura', label: 'Assinatura', icon: CreditCard },
         { path: '/configuracoes', label: 'Configurações', icon: Settings },
       ],
     },
@@ -57,8 +67,9 @@ function buildMenuGroups(labels) {
 const Sidebar = ({ isOpen, toggleSidebar, counts = {} }) => {
   const { profile, signOut } = useAuth();
   const isAdmin = profile?.role === 'admin';
+  const isSubscriptionBlocked = Boolean(profile?.role === 'locador' && profile?.subscription?.blocked);
   const labels = getSegmentLabels(profile);
-  const menuGroups = buildMenuGroups(labels);
+  const menuGroups = buildMenuGroups(labels, isSubscriptionBlocked);
 
   const getBadge = (item) => {
     if (!item.badgeKey) return null;

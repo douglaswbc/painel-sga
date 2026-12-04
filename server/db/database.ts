@@ -7,6 +7,8 @@ import { hashPassword } from '../utils/crypto.js';
 import { initialSchemaSql } from './migrations/001_initial_schema.js';
 import { applyMetaWebhookCredentialsMigration } from './migrations/002_meta_webhook_credentials.js';
 import { applyAgnosticSegmentsMigration } from './migrations/003_agnostic_segments.js';
+import { applySaasBillingMigration } from './migrations/004_saas_billing.js';
+import { applyTenantPortalSettingMigration } from './migrations/005_tenant_portal_setting.js';
 
 type Migration = {
   id: string;
@@ -19,6 +21,8 @@ const MIGRATIONS: Migration[] = [
   { id: '001_initial_schema', sql: initialSchemaSql },
   { id: '002_meta_webhook_credentials', up: applyMetaWebhookCredentialsMigration },
   { id: '003_agnostic_segments', up: applyAgnosticSegmentsMigration, disableForeignKeys: true },
+  { id: '004_saas_billing', up: applySaasBillingMigration },
+  { id: '005_tenant_portal_setting', up: applyTenantPortalSettingMigration },
 ];
 
 let dbInstance: DatabaseSync | null = null;
